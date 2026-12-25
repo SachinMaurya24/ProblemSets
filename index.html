@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Folio — Curated Codeforces Practice</title>
+  <meta name="description" content="A calm, minimal Codeforces problem ladder organized by rating with live Codeforces API progress syncing." />
+
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <main class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">Folio</h1>
+        <p class="brand-subtitle">Curated Codeforces problems, by rating.</p>
+      </div>
+
+      <div class="topbar-controls">
+        <div id="handle-area"></div>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
+      </div>
+    </header>
+
+    <!-- Rating Tier Selector -->
+    <section class="rating-section" aria-label="Problem rating tiers">
+      <div class="rating-header">
+        <span class="section-label">Rating Tier</span>
+        <span class="sync-meta" id="sync-meta"></span>
+      </div>
+      <div class="rating-rail-wrap">
+        <div class="rating-rail" id="rating-rail" role="tablist" aria-label="Select Codeforces rating"></div>
+      </div>
+    </section>
+
+    <!-- Progress & Quiet Controls -->
+    <section class="toolbar" aria-label="Progress and filters">
+      <div class="progress-cluster">
+        <svg class="progress-ring" viewBox="0 0 34 34" aria-hidden="true">
+          <circle class="progress-ring-track" cx="17" cy="17" r="14"></circle>
+          <circle class="progress-ring-fill" id="progress-ring-fill" cx="17" cy="17" r="14"></circle>
+        </svg>
+        <div class="progress-text">
+          <span class="progress-fraction mono" id="progress-fraction">0 / 0 solved</span>
+          <span class="progress-sub" id="progress-sub"></span>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="filter-group" id="filter-group" role="group" aria-label="Filter problems">
+          <button type="button" class="filter-btn is-active" data-filter="all">All</button>
+          <button type="button" class="filter-btn" data-filter="unsolved">Unsolved</button>
+          <button type="button" class="filter-btn" data-filter="solved">Solved</button>
+          <button type="button" class="filter-btn" data-filter="saved">Saved</button>
+        </div>
+
+        <button type="button" class="pill-btn" id="toggle-topics-btn" title="Browse and filter by topic">
+          Topics
+        </button>
+
+        <button type="button" class="pill-btn" id="toggle-tags-btn" title="Toggle spoiler-free tags (T)">
+          Tags: Hidden
+        </button>
+
+        <button type="button" class="pill-btn" id="pick-random-btn" title="Pick a random unsolved problem (R)">
+          Pick One
+        </button>
+
+        <button type="button" class="pill-btn" id="toggle-focus-btn" title="Zen Study Card mode (F)">
+          Focus
+        </button>
+
+        <div class="search-wrap">
+          <input
+            type="search"
+            class="search-input"
+            id="search-input"
+            placeholder="Filter..."
+            aria-label="Filter problems by title, ID, or tag"
+          />
+          <span class="search-kbd" aria-hidden="true">/</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Topic Filter Strip -->
+    <section class="topics-bar" id="topics-bar" aria-label="Topic filters" hidden></section>
+
+    <!-- Razor-Thin Progress Ribbon -->
+    <div class="progress-ribbon" aria-hidden="true">
+      <div class="progress-ribbon-fill" id="progress-ribbon-fill"></div>
+    </div>
+
+    <!-- Zen Study Card Stage (Focus Mode) -->
+    <section class="focus-stage" id="focus-stage" aria-label="Focused study card" hidden></section>
+
+    <!-- Problem Ledger -->
+    <section class="ledger tags-veiled" id="ledger" aria-label="Problem list">
+      <div class="ledger-head" id="ledger-head">
+        <span>Done</span>
+        <span>ID</span>
+        <span>Problem</span>
+        <span class="ledger-head-tags">Tags</span>
+        <span style="text-align: right;">Actions</span>
+      </div>
+      <ul class="problem-list" id="problem-list"></ul>
+      <div class="empty-state" id="empty-state" hidden></div>
+    </section>
+
+    <!-- Quiet Keyboard Legend -->
+    <footer class="footer">
+      <div class="kbd-legend" aria-label="Keyboard shortcuts">
+        <span class="kbd-item"><kbd class="kbd">J</kbd><kbd class="kbd">K</kbd> navigate</span>
+        <span class="kbd-item"><kbd class="kbd">Enter</kbd> open</span>
+        <span class="kbd-item"><kbd class="kbd">R</kbd> pick one</span>
+        <span class="kbd-item"><kbd class="kbd">F</kbd> focus</span>
+        <span class="kbd-item"><kbd class="kbd">T</kbd> tags</span>
+        <span class="kbd-item"><kbd class="kbd">N</kbd> note</span>
+        <span class="kbd-item"><kbd class="kbd">D</kbd> theme</span>
+      </div>
+      <span class="mono">Data via Codeforces API</span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Rating Data Files (add new tiers here) -->
+  <script src="src/data/ratings/800.js"></script>
+  <script src="src/data/ratings/900.js"></script>
+  <script src="src/data/ratings/1000.js"></script>
+
+  <!-- Core Modules -->
+  <script src="src/data/registry.js"></script>
+  <script src="src/api.js"></script>
+  <script src="src/state.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
