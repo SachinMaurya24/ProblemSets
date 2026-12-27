@@ -613,8 +613,24 @@
       window.FolioUI.renderProblemList();
     });
 
-    // Interactive Progress Mosaic hover tooltip & click jump
+    // Interactive Progress Mosaic hover tooltip, glass sheen & click jump
     const mosaicBar = document.getElementById("mosaic-bar");
+    let mosaicSheenRaf = null;
+    mosaicBar?.addEventListener(
+      "pointermove",
+      (e) => {
+        if (prefersReducedMotion() || mosaicSheenRaf) return;
+        const cx = e.clientX;
+        const cy = e.clientY;
+        mosaicSheenRaf = requestAnimationFrame(() => {
+          const rect = mosaicBar.getBoundingClientRect();
+          mosaicBar.style.setProperty("--mmx", `${(cx - rect.left).toFixed(1)}px`);
+          mosaicBar.style.setProperty("--mmy", `${(cy - rect.top).toFixed(1)}px`);
+          mosaicSheenRaf = null;
+        });
+      },
+      { passive: true }
+    );
     mosaicBar?.addEventListener("mouseover", (e) => {
       const cell = e.target.closest(".mosaic-cell");
       if (cell) {

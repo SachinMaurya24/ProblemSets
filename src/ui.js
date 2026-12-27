@@ -695,6 +695,9 @@
         : null;
 
     const stats = getTierStats(tier);
+    const remaining = Math.max(0, stats.total - stats.solved);
+    const pctRounded = Math.round(stats.pct);
+
     const cellsHtml = tier.problems
       .map((p, idx) => {
         const st = window.FolioState.getProblemStatus(p.id);
@@ -703,21 +706,28 @@
         const saved = bookmarks.has(p.id);
         const focused = p.id === activeId;
         const num = String(idx + 1).padStart(2, "0");
+        const statusKey = solved ? "solved" : attempted ? "attempted" : "unsolved";
         return `<button
           type="button"
           class="mosaic-cell${solved ? " is-solved" : ""}${attempted ? " is-attempted" : ""}${saved ? " is-bookmarked" : ""}${focused ? " is-focused" : ""}"
           data-mosaic-id="${escapeHtml(p.id)}"
           data-mosaic-num="${num}"
           data-mosaic-title="${escapeHtml(p.name || `Problem ${p.id}`)}"
-          data-mosaic-status="${solved ? "Solved" : attempted ? "Attempted" : "Unsolved"}"
+          data-mosaic-status="${solved ? "Solved" : attempted ? "Tried" : "Unsolved"}"
+          data-mosaic-key="${statusKey}"
           aria-label="#${num} ${escapeHtml(p.id)} ${escapeHtml(p.name || "")}"
-        ></button>`;
+        ><span class="mosaic-cell-num">${num}</span></button>`;
       })
       .join("");
 
     bar.innerHTML = `
       <div class="mosaic-head">
-        <span class="section-label">Progress Mosaic · ${stats.solved}/${stats.total} (${Math.round(stats.pct)}%)</span>
+        <div class="mosaic-title-cluster">
+          <span class="mosaic-live-dot" aria-hidden="true"></span>
+          <span class="mosaic-title">Progress Mosaic</span>
+          <span class="mosaic-stat-pill">${stats.solved}/${stats.total} · ${pctRounded}%</span>
+          <span class="mosaic-remaining">${remaining === 0 ? "★ Tier Mastered" : `${remaining} remaining`}</span>
+        </div>
         <div class="mosaic-legend" aria-hidden="true">
           <span class="mosaic-legend-item"><span class="mosaic-swatch mosaic-swatch--solved"></span>Solved</span>
           <span class="mosaic-legend-item"><span class="mosaic-swatch mosaic-swatch--attempted"></span>Tried</span>
@@ -725,6 +735,12 @@
         </div>
       </div>
       <div class="mosaic-grid">${cellsHtml}</div>
+      <div class="mosaic-foot">
+        <div class="mosaic-mini-bar" aria-hidden="true">
+          <div class="mosaic-mini-fill" style="width:${stats.pct.toFixed(1)}%"></div>
+        </div>
+        <span>Click any tile to jump · <span class="mono">Shift+Click</span> for Zen Focus</span>
+      </div>
     `;
   }
 
@@ -737,11 +753,18 @@
     const id = cell.dataset.mosaicId || "";
     const title = cell.dataset.mosaicTitle || "";
     const status = cell.dataset.mosaicStatus || "";
+    const key = cell.dataset.mosaicKey || "unsolved";
+    const stateCls = key === "solved" ? " is-solved" : key === "attempted" ? " is-attempted" : "";
 
-    tip.innerHTML = `<span class="mosaic-tooltip-meta">#${escapeHtml(num)} · ${escapeHtml(id)}</span>${escapeHtml(title)} <span class="mosaic-tooltip-meta" style="margin-left:6px;margin-right:0">${escapeHtml(status)}</span>`;
+    tip.innerHTML = `
+      <span class="mosaic-tooltip-dot${stateCls}" aria-hidden="true"></span>
+      <span class="mosaic-tooltip-meta">#${escapeHtml(num)} · ${escapeHtml(id)}</span>
+      <span class="mosaic-tooltip-title">${escapeHtml(title)}</span>
+      <span class="mosaic-tooltip-badge${stateCls}">${escapeHtml(status)}</span>
+    `;
 
     const centerX = rect.left + rect.width / 2;
-    const clampedX = Math.max(145, Math.min(window.innerWidth - 145, centerX));
+    const clampedX = Math.max(165, Math.min(window.innerWidth - 165, centerX));
     tip.style.left = `${clampedX}px`;
     tip.style.top = `${rect.top}px`;
     tip.classList.add("is-visible");
