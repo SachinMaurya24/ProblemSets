@@ -1,9 +1,112 @@
 /**
- * Folio — Application Controller, Think Timer & Keyboard Navigation
+ * Folio — Application Controller, View Transitions, Command Palette & Think Timer
  */
 (function () {
   const { state } = window.FolioState;
   let timerInterval = null;
+  let isRouletting = false;
+  let lastHoverTickAt = 0;
+  let tiltRaf = null;
+  const prefersReducedMotion = () =>
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function withViewTransition(updateFn) {
+    if (typeof document.startViewTransition === "function" && !prefersReducedMotion()) {
+      return document.startViewTransition(() => updateFn());
+    }
+    updateFn();
+    return null;
+  }
+
+  function toggleThemeWithWash(originEvent) {
+    const next = state.theme === "dark" ? "light" : "dark";
+    const apply = () => {
+      window.FolioState.setTheme(next);
+      window.FolioUI.renderThemeButton();
+    };
+
+    if (typeof document.startViewTransition !== "function" || prefersReducedMotion()) {
+      apply();
+      return;
+    }
+
+    const btn = document.getElementById("theme-toggle");
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const x =
+      originEvent && typeof originEvent.clientX === "number" && originEvent.clientX > 0
+        ? originEvent.clientX
+        : rect
+          ? rect.left + rect.width / 2
+          : window.innerWidth - 40;
+    const y =
+      originEvent && typeof originEvent.clientY === "number" && originEvent.clientY > 0
+        ? originEvent.clientY
+        : rect
+          ? rect.top + rect.height / 2
+          : 40;
+
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    document.documentElement.classList.add("is-theme-transition");
+    const transition = document.startViewTransition(apply);
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`
+            ]
+          },
+          {
+            duration: 420,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            pseudoElement: "::view-transition-new(root)"
+          }
+        );
+      })
+      .catch(() => {});
+
+    transition.finished.finally(() => {
+      document.documentElement.classList.remove("is-theme-transition");
+    });
+  }
+
+  function celebrateSolve(problemId, originEl) {
+    const tier = window.FolioRegistry.getTier(state.activeRating);
+    if (!tier || tier.problems.length === 0) return;
+
+    let solved = 0;
+    for (const p of tier.problems) {
+      if (window.FolioState.isSolved(p.id)) solved++;
+    }
+
+    const total = tier.problems.length;
+    const isMilestone = solved === 25 || solved === 50 || solved === 75 || solved === total;
+    window.FolioUI.pulseProgressRing(isMilestone);
+
+    const freshBtn = problemId
+      ? document.querySelector(`.problem-item[data-id="${CSS.escape(problemId)}"] .check-btn`)
+      : null;
+    if (freshBtn) freshBtn.classList.add("just-checked");
+
+    window.FolioUI.spawnInkFlecks(originEl || freshBtn);
+
+    if (isMilestone) {
+      window.FolioUI.sound.milestone();
+      const msg =
+        solved === total
+          ? `Tier ${tier.label} mastered · All ${total} problems solved!`
+          : `Milestone · ${solved} / ${total} solved in Rating ${tier.label}`;
+      window.FolioUI.showToast(msg);
+    } else {
+      window.FolioUI.sound.stamp();
+    }
+  }
 
   function stopTimer() {
     if (timerInterval) {
@@ -16,12 +119,18 @@
   function resetTimer() {
     stopTimer();
     state.timerSeconds = 0;
+    state.timerProblemId = null;
+    state.timerRating = null;
   }
 
   function toggleTimer() {
     if (state.timerRunning) {
       stopTimer();
     } else {
+      if (!state.timerProblemId) {
+        state.timerProblemId = state.focusProblemId;
+        state.timerRating = state.activeRating;
+      }
       state.timerRunning = true;
       timerInterval = setInterval(() => {
         state.timerSeconds += 1;
@@ -41,25 +150,49 @@
     const visible = window.FolioUI.getFilteredProblems(tier);
     const pool = visible.length > 0 ? visible : tier.problems;
 
-    if (problemId) {
-      if (state.focusProblemId !== problemId) resetTimer();
-      state.focusProblemId = problemId;
-    } else if (!state.focusProblemId || !pool.some((p) => p.id === state.focusProblemId)) {
-      const focused = visible[state.focusedIndex];
-      const fallback = focused || pool.find((p) => !window.FolioState.isSolved(p.id)) || pool[0];
-      resetTimer();
-      state.focusProblemId = fallback.id;
+    let targetId = problemId;
+    if (!targetId) {
+      if (state.focusProblemId && pool.some((p) => p.id === state.focusProblemId)) {
+        targetId = state.focusProblemId;
+      } else {
+        const focused = visible[state.focusedIndex];
+        const fallback = focused || pool.find((p) => !window.FolioState.isSolved(p.id)) || pool[0];
+        targetId = fallback.id;
+      }
     }
 
-    state.focusMode = true;
-    window.FolioUI.renderProblemList();
+    if (state.timerProblemId && state.timerProblemId !== targetId) {
+      resetTimer();
+    }
+    state.focusProblemId = targetId;
+    state.timerProblemId = targetId;
+    state.timerRating = state.activeRating;
+
+    const sourceRow = document.querySelector(`.problem-item[data-id="${CSS.escape(targetId)}"] .problem-row`);
+    if (sourceRow) sourceRow.style.viewTransitionName = "study-focus";
+
+    const transition = withViewTransition(() => {
+      state.focusMode = true;
+      window.FolioUI.renderProblemList();
+    });
+
+    if (sourceRow) {
+      if (transition && transition.finished) {
+        transition.finished.finally(() => {
+          sourceRow.style.viewTransitionName = "";
+        });
+      } else {
+        sourceRow.style.viewTransitionName = "";
+      }
+    }
   }
 
   function exitFocusMode() {
     if (!state.focusMode) return;
-    stopTimer();
-    state.focusMode = false;
-    window.FolioUI.renderProblemList();
+    withViewTransition(() => {
+      state.focusMode = false;
+      window.FolioUI.renderProblemList();
+    });
   }
 
   function stepFocusProblem(delta) {
@@ -75,6 +208,8 @@
     const nextIdx = (currentIdx + delta + pool.length) % pool.length;
     resetTimer();
     state.focusProblemId = pool[nextIdx].id;
+    state.timerProblemId = state.focusProblemId;
+    state.timerRating = state.activeRating;
     window.FolioUI.renderProblemList();
   }
 
@@ -105,29 +240,64 @@
     }
   }
 
-  async function activateRating(rating) {
-    window.FolioState.setActiveRating(rating);
-    state.selectedTag = "";
-    state.focusProblemId = null;
-    resetTimer();
+  async function activateRating(rating, { keepFocus = false } = {}) {
+    const nextRating = Number(rating);
+    const changed = state.activeRating !== nextRating;
 
-    document.querySelectorAll(".rating-tab").forEach((tab) => {
-      const active = Number(tab.dataset.rating) === Number(rating);
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", String(active));
+    withViewTransition(() => {
+      window.FolioState.setActiveRating(nextRating);
+      state.selectedTag = "";
+      if (!keepFocus) {
+        state.focusProblemId = null;
+      }
+
+      document.querySelectorAll(".rating-tab").forEach((tab) => {
+        const active = Number(tab.dataset.rating) === nextRating;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+
+      window.FolioUI.positionRatingIndicator(changed);
+      window.FolioUI.renderProblemList();
     });
 
-    window.FolioUI.positionRatingIndicator(true);
-    window.FolioUI.renderProblemList();
-
-    const tier = window.FolioRegistry.getTier(rating);
+    const tier = window.FolioRegistry.getTier(nextRating);
     const enriched = await window.FolioAPI.enrichTierProblems(tier);
-    if (enriched && state.activeRating === Number(rating)) {
+    if (enriched && state.activeRating === nextRating) {
       window.FolioUI.renderProblemList();
     }
   }
 
+  async function jumpToProblem(rating, problemId, openFocus = false) {
+    if (Number(rating) !== state.activeRating) {
+      await activateRating(rating, { keepFocus: openFocus });
+    }
+
+    const tier = window.FolioRegistry.getTier(state.activeRating);
+    if (!tier) return;
+
+    if (openFocus || state.focusMode) {
+      enterFocusMode(problemId);
+      return;
+    }
+
+    let visible = window.FolioUI.getFilteredProblems(tier);
+    if (!visible.some((p) => p.id === problemId)) {
+      state.filter = "all";
+      state.search = "";
+      state.selectedTag = "";
+      const searchEl = document.getElementById("search-input");
+      if (searchEl) searchEl.value = "";
+      visible = window.FolioUI.getFilteredProblems(tier);
+    }
+
+    state.focusedIndex = visible.findIndex((p) => p.id === problemId);
+    window.FolioUI.renderProblemList();
+    window.FolioUI.spotlightProblem(problemId);
+  }
+
   function pickRandomUnsolved() {
+    if (isRouletting) return;
     const tier = window.FolioRegistry.getTier(state.activeRating);
     if (!tier || tier.problems.length === 0) {
       window.FolioUI.showToast("No problems in this tier yet.");
@@ -150,27 +320,192 @@
 
     const pick = unsolved[Math.floor(Math.random() * unsolved.length)];
 
-    if (state.focusMode) {
-      resetTimer();
-      state.focusProblemId = pick.id;
+    const finalizePick = () => {
+      if (state.focusMode) {
+        resetTimer();
+        state.focusProblemId = pick.id;
+        state.timerProblemId = pick.id;
+        state.timerRating = state.activeRating;
+        window.FolioUI.renderProblemList();
+        window.FolioUI.sound.tap();
+        window.FolioUI.showToast(`Picked ${pick.id} · ${pick.name || "Ready to solve"}`);
+        return;
+      }
+
+      const visible = window.FolioUI.getFilteredProblems(tier);
+      state.focusedIndex = visible.findIndex((p) => p.id === pick.id);
       window.FolioUI.renderProblemList();
+      window.FolioUI.spotlightProblem(pick.id);
       window.FolioUI.showToast(`Picked ${pick.id} · ${pick.name || "Ready to solve"}`);
+    };
+
+    // Decelerating Mosaic Roulette when Mosaic is visible in ledger mode
+    const canRoulette = !state.focusMode && state.mosaicOpen && unsolved.length >= 2 && !prefersReducedMotion();
+    if (!canRoulette) {
+      finalizePick();
       return;
     }
 
-    const visible = window.FolioUI.getFilteredProblems(tier);
-    state.focusedIndex = visible.findIndex((p) => p.id === pick.id);
-    window.FolioUI.renderProblemList();
-    window.FolioUI.spotlightProblem(pick.id);
-    window.FolioUI.showToast(`Picked ${pick.id} · ${pick.name || "Ready to solve"}`);
+    isRouletting = true;
+    const pickBtn = document.getElementById("pick-random-btn");
+    if (pickBtn) {
+      pickBtn.textContent = "Picking…";
+      pickBtn.disabled = true;
+    }
+
+    const delays = [42, 48, 56, 68, 84, 104, 130, 165, 210];
+    const hops = [];
+    for (let i = 0; i < delays.length - 1; i++) {
+      hops.push(unsolved[Math.floor(Math.random() * unsolved.length)].id);
+    }
+    hops.push(pick.id);
+
+    let prevCell = null;
+    let step = 0;
+
+    const runHop = () => {
+      if (prevCell) prevCell.classList.remove("is-roulette");
+      const id = hops[step];
+      const cell = document.querySelector(`.mosaic-cell[data-mosaic-id="${CSS.escape(id)}"]`);
+      const isLast = step === hops.length - 1;
+
+      if (cell) {
+        cell.classList.add(isLast ? "is-roulette-win" : "is-roulette");
+        prevCell = cell;
+      }
+
+      if (isLast) {
+        window.FolioUI.sound.milestone();
+        setTimeout(() => {
+          if (prevCell) prevCell.classList.remove("is-roulette-win");
+          isRouletting = false;
+          if (pickBtn) {
+            pickBtn.textContent = "Pick One";
+            pickBtn.disabled = false;
+          }
+          finalizePick();
+        }, 280);
+        return;
+      }
+
+      window.FolioUI.sound.tick();
+      const wait = delays[step];
+      step += 1;
+      setTimeout(runHop, wait);
+    };
+
+    runHop();
+  }
+
+  /* --- Cross-Tier Command Palette (⌘K) --- */
+  function openCommandPalette() {
+    state.cmdkOpen = true;
+    state.cmdkQuery = "";
+    state.cmdkIndex = 0;
+    window.FolioUI.renderCommandPalette();
+    const input = document.getElementById("cmdk-input");
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+  }
+
+  function closeCommandPalette() {
+    if (!state.cmdkOpen) return;
+    state.cmdkOpen = false;
+    window.FolioUI.renderCommandPalette();
+  }
+
+  function executeCommandItem(item, { openFocus = false } = {}) {
+    if (!item) return;
+    closeCommandPalette();
+
+    if (item.type === "problem") {
+      jumpToProblem(item.rating, item.problem.id, openFocus);
+      return;
+    }
+
+    if (item.type === "tier") {
+      activateRating(item.rating);
+      return;
+    }
+
+    if (item.type === "action") {
+      if (item.action === "pick-random") pickRandomUnsolved();
+      else if (item.action === "toggle-focus") {
+        if (state.focusMode) exitFocusMode();
+        else enterFocusMode();
+      } else if (item.action === "toggle-mosaic") {
+        window.FolioState.toggleMosaic();
+        window.FolioUI.renderProblemList();
+      } else if (item.action === "toggle-tags") {
+        const veiled = window.FolioState.toggleTagsVeiled();
+        window.FolioUI.renderProblemList();
+        window.FolioUI.showToast(veiled ? "Tags veiled (hover to peek)" : "Tags visible");
+      } else if (item.action === "toggle-theme") {
+        toggleThemeWithWash();
+      }
+    }
   }
 
   function bindEvents() {
-    // Theme toggle
-    document.getElementById("theme-toggle")?.addEventListener("click", () => {
-      const next = state.theme === "dark" ? "light" : "dark";
-      window.FolioState.setTheme(next);
-      window.FolioUI.renderThemeButton();
+    // Tactile sound toggle
+    document.getElementById("sound-toggle")?.addEventListener("click", () => {
+      const enabled = window.FolioState.toggleSound();
+      window.FolioUI.renderSoundButton();
+      if (enabled) window.FolioUI.sound.tap();
+      window.FolioUI.showToast(enabled ? "Tactile sounds on" : "Tactile sounds muted");
+    });
+
+    // Theme toggle with circular ink-wash transition
+    document.getElementById("theme-toggle")?.addEventListener("click", (e) => {
+      window.FolioUI.sound.tap();
+      toggleThemeWithWash(e);
+    });
+
+    // Command Palette trigger & modal events
+    document.getElementById("cmdk-trigger")?.addEventListener("click", openCommandPalette);
+
+    const cmdkBackdrop = document.getElementById("cmdk-backdrop");
+    cmdkBackdrop?.addEventListener("click", (e) => {
+      if (e.target === cmdkBackdrop) {
+        closeCommandPalette();
+        return;
+      }
+      const btn = e.target.closest(".cmdk-item");
+      if (btn) {
+        const items = window.FolioUI.getCommandItems(state.cmdkQuery);
+        executeCommandItem(items[Number(btn.dataset.cmdkIdx)], { openFocus: e.shiftKey });
+      }
+    });
+
+    document.getElementById("cmdk-input")?.addEventListener("input", (e) => {
+      state.cmdkQuery = e.target.value;
+      state.cmdkIndex = 0;
+      window.FolioUI.renderCommandPalette();
+    });
+
+    document.getElementById("cmdk-input")?.addEventListener("keydown", (e) => {
+      const items = window.FolioUI.getCommandItems(state.cmdkQuery);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (items.length > 0) {
+          state.cmdkIndex = (state.cmdkIndex + 1) % items.length;
+          window.FolioUI.renderCommandPalette();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (items.length > 0) {
+          state.cmdkIndex = (state.cmdkIndex - 1 + items.length) % items.length;
+          window.FolioUI.renderCommandPalette();
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        executeCommandItem(items[state.cmdkIndex], { openFocus: e.shiftKey });
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeCommandPalette();
+      }
     });
 
     // Handle area (delegated)
@@ -198,6 +533,7 @@
     document.getElementById("rating-rail")?.addEventListener("click", (e) => {
       const tab = e.target.closest(".rating-tab");
       if (!tab) return;
+      window.FolioUI.sound.tap();
       activateRating(Number(tab.dataset.rating));
     });
 
@@ -205,9 +541,47 @@
     document.getElementById("filter-group")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".filter-btn");
       if (!btn) return;
+      window.FolioUI.sound.tick();
       state.filter = btn.dataset.filter;
       state.focusedIndex = -1;
       window.FolioUI.renderProblemList();
+    });
+
+    // Collapsible Progress Mosaic toggle
+    document.getElementById("toggle-mosaic-btn")?.addEventListener("click", () => {
+      window.FolioUI.sound.tap();
+      window.FolioState.toggleMosaic();
+      window.FolioUI.renderProblemList();
+    });
+
+    // Interactive Progress Mosaic hover tooltip & click jump
+    const mosaicBar = document.getElementById("mosaic-bar");
+    mosaicBar?.addEventListener("mouseover", (e) => {
+      const cell = e.target.closest(".mosaic-cell");
+      if (cell) {
+        window.FolioUI.showMosaicTooltip(cell);
+        const now = performance.now();
+        if (now - lastHoverTickAt > 55) {
+          lastHoverTickAt = now;
+          window.FolioUI.sound.tick();
+        }
+      }
+    });
+    mosaicBar?.addEventListener("focusin", (e) => {
+      const cell = e.target.closest(".mosaic-cell");
+      if (cell) window.FolioUI.showMosaicTooltip(cell);
+    });
+    mosaicBar?.addEventListener("mouseleave", () => {
+      window.FolioUI.hideMosaicTooltip();
+    });
+    mosaicBar?.addEventListener("focusout", () => {
+      window.FolioUI.hideMosaicTooltip();
+    });
+    mosaicBar?.addEventListener("click", (e) => {
+      const cell = e.target.closest(".mosaic-cell");
+      if (!cell) return;
+      window.FolioUI.hideMosaicTooltip();
+      jumpToProblem(state.activeRating, cell.dataset.mosaicId, e.shiftKey);
     });
 
     // Collapsible Topics drawer toggle
@@ -246,6 +620,21 @@
       else enterFocusMode();
     });
 
+    // Persistent Floating Think Timer Pill interactions
+    document.getElementById("floating-timer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-timer-action]");
+      if (!btn) return;
+      const action = btn.dataset.timerAction;
+      if (action === "return-focus" && state.timerProblemId) {
+        jumpToProblem(state.timerRating || state.activeRating, state.timerProblemId, true);
+      } else if (action === "toggle") {
+        toggleTimer();
+      } else if (action === "dismiss") {
+        resetTimer();
+        window.FolioUI.renderFloatingTimer();
+      }
+    });
+
     // Search filter
     document.getElementById("search-input")?.addEventListener("input", (e) => {
       state.search = e.target.value;
@@ -253,8 +642,30 @@
       window.FolioUI.renderProblemList();
     });
 
-    // Zen Study Card interactions (delegated)
+    // Zen Study Card interactions + Desk-Lamp Sheen & Subtle 3D Tilt
     const focusStage = document.getElementById("focus-stage");
+    focusStage?.addEventListener("pointermove", (e) => {
+      if (prefersReducedMotion()) return;
+      const card = e.target.closest(".study-card");
+      if (!card) return;
+      if (tiltRaf) cancelAnimationFrame(tiltRaf);
+      tiltRaf = requestAnimationFrame(() => {
+        const rect = card.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+        card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+        const rx = (0.5 - py) * 4.4;
+        const ry = (px - 0.5) * 4.4;
+        card.style.transform = `perspective(950px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      });
+    });
+
+    focusStage?.addEventListener("pointerleave", () => {
+      const card = focusStage.querySelector(".study-card");
+      if (card) card.style.transform = "";
+    });
+
     focusStage?.addEventListener("click", (e) => {
       const card = e.target.closest(".study-card");
       if (!card) return;
@@ -271,8 +682,10 @@
       const action = btn.dataset.focusAction;
 
       if (action === "prev") {
+        window.FolioUI.sound.tick();
         stepFocusProblem(-1);
       } else if (action === "next") {
+        window.FolioUI.sound.tick();
         stepFocusProblem(1);
       } else if (action === "shuffle") {
         pickRandomUnsolved();
@@ -282,14 +695,24 @@
           window.FolioUI.showToast("Verified as solved via your Codeforces handle");
           return;
         }
+        if (res.solved) window.FolioUI.markJustStamped(id);
         window.FolioUI.renderProblemList();
+        if (res.solved) {
+          const freshStudyBtn = document.querySelector('.study-card [data-focus-action="toggle-check"]');
+          celebrateSolve(id, freshStudyBtn);
+        } else {
+          window.FolioUI.sound.tap();
+        }
       } else if (action === "toggle-bookmark") {
+        window.FolioUI.sound.tap();
         const saved = window.FolioState.toggleBookmark(id);
         window.FolioUI.renderProblemList();
         window.FolioUI.showToast(saved ? `Saved ${id} for revision` : `Removed ${id} from saved`);
       } else if (action === "timer-toggle") {
+        window.FolioUI.sound.tap();
         toggleTimer();
       } else if (action === "timer-reset") {
+        window.FolioUI.sound.tick();
         resetTimer();
         window.FolioUI.renderProblemList();
       }
@@ -315,6 +738,7 @@
       if (action === "filter-tag") {
         selectTag(actionBtn.dataset.tag);
       } else if (action === "open-focus") {
+        window.FolioUI.sound.tap();
         enterFocusMode(id);
       } else if (action === "toggle-check") {
         const res = window.FolioState.toggleManualSolved(id);
@@ -323,10 +747,8 @@
           return;
         }
         window.FolioUI.renderProblemList();
-        if (res.solved) {
-          const freshBtn = document.querySelector(`.problem-item[data-id="${CSS.escape(id)}"] .check-btn`);
-          freshBtn?.classList.add("just-checked");
-        }
+        if (res.solved) celebrateSolve(id);
+        else window.FolioUI.sound.tap();
       } else if (action === "toggle-bookmark") {
         const saved = window.FolioState.toggleBookmark(id);
         window.FolioUI.renderProblemList();
@@ -362,10 +784,27 @@
     // Keep sliding rating pill aligned on window resize
     window.addEventListener("resize", () => {
       window.FolioUI.positionRatingIndicator(false);
+      window.FolioUI.hideMosaicTooltip();
     });
 
     // Keyboard-first navigation
     document.addEventListener("keydown", (e) => {
+      // Global ⌘K / Ctrl+K for Command Palette
+      if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        if (state.cmdkOpen) closeCommandPalette();
+        else openCommandPalette();
+        return;
+      }
+
+      if (state.cmdkOpen) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeCommandPalette();
+        }
+        return;
+      }
+
       const tag = document.activeElement?.tagName;
       const isTyping = tag === "INPUT" || tag === "TEXTAREA";
 
@@ -393,9 +832,14 @@
 
       if (e.key === "d" || e.key === "D") {
         e.preventDefault();
-        const next = state.theme === "dark" ? "light" : "dark";
-        window.FolioState.setTheme(next);
-        window.FolioUI.renderThemeButton();
+        toggleThemeWithWash();
+        return;
+      }
+
+      if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        window.FolioState.toggleMosaic();
+        window.FolioUI.renderProblemList();
         return;
       }
 
@@ -457,6 +901,7 @@
             window.FolioUI.showToast("Verified as solved via Codeforces");
           } else {
             window.FolioUI.renderProblemList();
+            if (res.solved) celebrateSolve(current.id);
           }
         } else if (e.key === "b" || e.key === "B") {
           e.preventDefault();
@@ -478,6 +923,7 @@
   async function init() {
     document.documentElement.setAttribute("data-theme", state.theme);
     window.FolioUI.renderThemeButton();
+    window.FolioUI.renderSoundButton();
     window.FolioUI.renderHandleArea();
     window.FolioUI.renderRatingRail();
     window.FolioUI.renderProblemList();

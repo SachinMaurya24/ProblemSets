@@ -17,10 +17,70 @@
     refresh: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8"/></svg>`,
     close: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`,
     sun: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>`,
-    moon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"/></svg>`
+    moon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"/></svg>`,
+    play: `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2 12.8 8l-8.3 4.8V3.2Z"/></svg>`,
+    pause: `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.8" height="10" rx="1"/><rect x="9.2" y="3" width="2.8" height="10" rx="1"/></svg>`,
+    soundOn: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2Z"/><path d="M11 5.6a3.4 3.4 0 0 1 0 4.8M12.9 3.9a5.8 5.8 0 0 1 0 8.2"/></svg>`,
+    soundOff: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2h2.6l3.4-2.8v9.2L5.1 9.8H2.5V6.2Z"/><path d="m10.8 6 3.2 4M14 6l-3.2 4"/></svg>`
   };
 
   let toastTimer = null;
+  let justStampedId = null;
+  let audioCtx = null;
+
+  /* --- Synthesized Zero-File Web Audio Tactile Soundscape --- */
+  function getAudioCtx() {
+    if (!window.FolioState?.state?.soundEnabled) return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, endFreq, duration, gainPeak, type = "sine", delay = 0) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  const sound = {
+    tick() {
+      playTone(920, 420, 0.022, 0.018, "triangle");
+    },
+    tap() {
+      playTone(340, 190, 0.042, 0.03, "sine");
+    },
+    stamp() {
+      playTone(155, 62, 0.095, 0.055, "triangle");
+      playTone(523.25, 523.25, 0.14, 0.028, "sine", 0.025);
+    },
+    milestone() {
+      playTone(523.25, 523.25, 0.16, 0.032, "sine", 0);
+      playTone(659.25, 659.25, 0.2, 0.034, "sine", 0.075);
+      playTone(783.99, 783.99, 0.28, 0.03, "sine", 0.15);
+    }
+  };
 
   function escapeHtml(str) {
     return String(str || "")
@@ -81,6 +141,59 @@
     btn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
     btn.title = isDark ? "Switch to Washi Light (D)" : "Switch to Sumi Dark (D)";
     btn.setAttribute("aria-label", btn.title);
+  }
+
+  function renderSoundButton() {
+    const btn = document.getElementById("sound-toggle");
+    if (!btn) return;
+    const enabled = Boolean(window.FolioState.state.soundEnabled);
+    btn.innerHTML = enabled ? ICONS.soundOn : ICONS.soundOff;
+    btn.classList.toggle("is-muted", !enabled);
+    btn.title = enabled ? "Mute tactile sounds" : "Enable tactile sounds";
+    btn.setAttribute("aria-label", btn.title);
+  }
+
+  function markJustStamped(problemId) {
+    justStampedId = problemId;
+  }
+
+  function spawnInkFlecks(originEl) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = originEl?.getBoundingClientRect?.();
+    const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+
+    const layer = document.createElement("div");
+    layer.className = "ink-fleck-layer";
+    const isDark = window.FolioState.state.theme === "dark";
+    const colors = isDark
+      ? ["#7da691", "#cfa062", "#d96b5b", "#a2c7b4"]
+      : ["#365647", "#9c6a2e", "#b34233", "#5c7d6c"];
+
+    const count = 10;
+    for (let i = 0; i < count; i++) {
+      const fleck = document.createElement("span");
+      fleck.className = "ink-fleck";
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const dist = 24 + Math.random() * 28;
+      const tx = Math.cos(angle) * dist;
+      const ty = Math.sin(angle) * dist - 8;
+      const rot = Math.round((Math.random() - 0.5) * 260);
+      const size = 4 + Math.round(Math.random() * 2.5);
+
+      fleck.style.left = `${cx}px`;
+      fleck.style.top = `${cy}px`;
+      fleck.style.width = `${size}px`;
+      fleck.style.height = `${size}px`;
+      fleck.style.background = colors[i % colors.length];
+      fleck.style.setProperty("--tx", `${tx.toFixed(1)}px`);
+      fleck.style.setProperty("--ty", `${ty.toFixed(1)}px`);
+      fleck.style.setProperty("--rot", `${rot}deg`);
+      layer.appendChild(fleck);
+    }
+
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 580);
   }
 
   function renderHandleArea() {
@@ -274,17 +387,16 @@
   }
 
   function renderTopicsBar(tier) {
+    const panel = document.getElementById("topics-panel");
     const bar = document.getElementById("topics-bar");
-    if (!bar) return;
+    if (!panel || !bar) return;
 
     const { topicsOpen, selectedTag } = window.FolioState.state;
+    const isVisible = Boolean(tier && tier.problems.length > 0 && (topicsOpen || selectedTag));
 
-    if (!tier || tier.problems.length === 0 || (!topicsOpen && !selectedTag)) {
-      bar.hidden = true;
-      return;
-    }
-
-    bar.hidden = false;
+    panel.classList.toggle("is-open", isVisible);
+    panel.setAttribute("aria-hidden", String(!isVisible));
+    if (!isVisible) return;
 
     // Collapsed mode but an active tag filter is applied: show sleek 1-line pill
     if (!topicsOpen && selectedTag) {
@@ -300,15 +412,19 @@
       return;
     }
 
-    // Expanded Topic Strip: count tags in this tier sorted by frequency
+    // Expanded Topic Strip: count total + solved per tag for mastery bars
     const counts = new Map();
     for (const p of tier.problems) {
+      const solved = window.FolioState.isSolved(p.id);
       for (const tag of p.tags || []) {
-        counts.set(tag, (counts.get(tag) || 0) + 1);
+        const entry = counts.get(tag) || { total: 0, solved: 0 };
+        entry.total += 1;
+        if (solved) entry.solved += 1;
+        counts.set(tag, entry);
       }
     }
 
-    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const sorted = Array.from(counts.entries()).sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
 
     if (sorted.length === 0) {
       bar.innerHTML = `<div class="active-topic-strip"><span>No topic tags available for this tier yet.</span></div>`;
@@ -316,36 +432,145 @@
     }
 
     const chipsHtml = sorted
-      .map(
-        ([tag, count]) => `
+      .map(([tag, info]) => {
+        const pct = info.total > 0 ? Math.round((info.solved / info.total) * 100) : 0;
+        const mastered = info.total > 0 && info.solved === info.total;
+        return `
         <button
           type="button"
-          class="topic-chip${selectedTag === tag ? " is-selected" : ""}"
+          class="topic-chip${selectedTag === tag ? " is-selected" : ""}${mastered ? " is-mastered" : ""}"
           data-action="filter-tag"
           data-tag="${escapeHtml(tag)}"
+          title="${escapeHtml(tag)}: ${info.solved} of ${info.total} solved (${pct}%)"
         >
+          <span class="topic-chip-fill" style="width:${pct}%" aria-hidden="true"></span>
           <span>${escapeHtml(tag)}</span>
-          <span class="topic-chip-count">${count}</span>
+          <span class="topic-chip-count">${info.solved}/${info.total}</span>
         </button>
-      `
-      )
+      `;
+      })
       .join("");
 
     bar.innerHTML = `
       <div class="topics-bar-head">
-        <span class="section-label">Topics in Rating ${escapeHtml(tier.label)}</span>
+        <span class="section-label">Topics &amp; Mastery · Rating ${escapeHtml(tier.label)}</span>
         ${selectedTag ? `<button type="button" class="topics-clear-btn" data-action="clear-tag">Show all topics</button>` : ""}
       </div>
       <div class="topics-list">${chipsHtml}</div>
     `;
   }
 
+  function renderMosaicBar(tier) {
+    const panel = document.getElementById("mosaic-panel");
+    const bar = document.getElementById("mosaic-bar");
+    if (!panel || !bar) return;
+
+    const { mosaicOpen, focusMode, focusProblemId, bookmarks, focusedIndex } = window.FolioState.state;
+    const isVisible = Boolean(mosaicOpen && tier && tier.problems.length > 0);
+
+    panel.classList.toggle("is-open", isVisible);
+    panel.setAttribute("aria-hidden", String(!isVisible));
+    if (!isVisible) {
+      hideMosaicTooltip();
+      return;
+    }
+
+    const visible = getFilteredProblems(tier);
+    const activeId = focusMode
+      ? focusProblemId
+      : focusedIndex >= 0 && visible[focusedIndex]
+        ? visible[focusedIndex].id
+        : null;
+
+    const stats = getTierStats(tier);
+    const cellsHtml = tier.problems
+      .map((p, idx) => {
+        const st = window.FolioState.getProblemStatus(p.id);
+        const solved = st === "cf-solved" || st === "manual-solved";
+        const attempted = st === "attempted";
+        const saved = bookmarks.has(p.id);
+        const focused = p.id === activeId;
+        const num = String(idx + 1).padStart(2, "0");
+        return `<button
+          type="button"
+          class="mosaic-cell${solved ? " is-solved" : ""}${attempted ? " is-attempted" : ""}${saved ? " is-bookmarked" : ""}${focused ? " is-focused" : ""}"
+          data-mosaic-id="${escapeHtml(p.id)}"
+          data-mosaic-num="${num}"
+          data-mosaic-title="${escapeHtml(p.name || `Problem ${p.id}`)}"
+          data-mosaic-status="${solved ? "Solved" : attempted ? "Attempted" : "Unsolved"}"
+          aria-label="#${num} ${escapeHtml(p.id)} ${escapeHtml(p.name || "")}"
+        ></button>`;
+      })
+      .join("");
+
+    bar.innerHTML = `
+      <div class="mosaic-head">
+        <span class="section-label">Progress Mosaic · ${stats.solved}/${stats.total} (${Math.round(stats.pct)}%)</span>
+        <div class="mosaic-legend" aria-hidden="true">
+          <span class="mosaic-legend-item"><span class="mosaic-swatch mosaic-swatch--solved"></span>Solved</span>
+          <span class="mosaic-legend-item"><span class="mosaic-swatch mosaic-swatch--attempted"></span>Tried</span>
+          <span class="mosaic-legend-item"><span class="mosaic-swatch mosaic-swatch--saved"></span>Saved</span>
+        </div>
+      </div>
+      <div class="mosaic-grid">${cellsHtml}</div>
+    `;
+  }
+
+  function showMosaicTooltip(cell) {
+    const tip = document.getElementById("mosaic-tooltip");
+    if (!tip || !cell) return;
+
+    const rect = cell.getBoundingClientRect();
+    const num = cell.dataset.mosaicNum || "";
+    const id = cell.dataset.mosaicId || "";
+    const title = cell.dataset.mosaicTitle || "";
+    const status = cell.dataset.mosaicStatus || "";
+
+    tip.innerHTML = `<span class="mosaic-tooltip-meta">#${escapeHtml(num)} · ${escapeHtml(id)}</span>${escapeHtml(title)} <span class="mosaic-tooltip-meta" style="margin-left:6px;margin-right:0">${escapeHtml(status)}</span>`;
+
+    const centerX = rect.left + rect.width / 2;
+    const clampedX = Math.max(145, Math.min(window.innerWidth - 145, centerX));
+    tip.style.left = `${clampedX}px`;
+    tip.style.top = `${rect.top}px`;
+    tip.classList.add("is-visible");
+    tip.setAttribute("aria-hidden", "false");
+  }
+
+  function hideMosaicTooltip() {
+    const tip = document.getElementById("mosaic-tooltip");
+    if (!tip) return;
+    tip.classList.remove("is-visible");
+    tip.setAttribute("aria-hidden", "true");
+  }
+
+  function pulseProgressRing(isMilestone = false) {
+    const ring = document.querySelector(".progress-ring");
+    if (ring) {
+      ring.classList.remove("just-pulsed");
+      void ring.offsetWidth;
+      ring.classList.add("just-pulsed");
+    }
+    if (isMilestone) {
+      const ribbon = document.querySelector(".progress-ribbon");
+      if (ribbon) {
+        ribbon.classList.remove("is-milestone");
+        void ribbon.offsetWidth;
+        ribbon.classList.add("is-milestone");
+      }
+    }
+  }
+
   function renderToolbarState() {
-    const { filter, tagsVeiled, topicsOpen, selectedTag, focusMode } = window.FolioState.state;
+    const { filter, tagsVeiled, topicsOpen, mosaicOpen, selectedTag, focusMode } = window.FolioState.state;
 
     document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.filter === filter);
     });
+
+    const mosaicBtn = document.getElementById("toggle-mosaic-btn");
+    if (mosaicBtn) {
+      mosaicBtn.classList.toggle("is-active", mosaicOpen);
+    }
 
     const topicsBtn = document.getElementById("toggle-topics-btn");
     if (topicsBtn) {
@@ -420,11 +645,18 @@
           .join("")
       : `<span class="progress-sub">No tags listed</span>`;
 
+    const isJustStamped = solved && justStampedId === problem.id;
+    if (isJustStamped) justStampedId = null;
+    const hankoHtml = solved
+      ? `<div class="hanko-stamp${isJustStamped ? " just-stamped" : ""}" aria-label="Solved stamp"><span class="hanko-kanji">済</span><span class="hanko-sub">AC</span></div>`
+      : "";
+
     ledger.hidden = true;
     stage.hidden = false;
 
     stage.innerHTML = `
       <article class="study-card${tagsVeiled ? " tags-veiled" : ""}" data-id="${escapeHtml(problem.id)}">
+        ${hankoHtml}
         <div class="study-card-top">
           <div class="study-meta mono">
             <span>#${String(originalIndex).padStart(2, "0")}</span>
@@ -496,11 +728,40 @@
     `;
   }
 
+  function renderFloatingTimer() {
+    const pill = document.getElementById("floating-timer");
+    if (!pill) return;
+
+    const { focusMode, timerSeconds, timerRunning, timerProblemId } = window.FolioState.state;
+    const shouldShow = !focusMode && (timerRunning || timerSeconds > 0) && Boolean(timerProblemId);
+
+    pill.hidden = !shouldShow;
+    pill.classList.toggle("is-running", timerRunning);
+    if (!shouldShow) return;
+
+    pill.innerHTML = `
+      <button type="button" class="floating-timer-jump" data-timer-action="return-focus" title="Return to Zen Study Card">
+        <span class="floating-timer-dot" aria-hidden="true"></span>
+        <span class="floating-timer-id">${escapeHtml(timerProblemId)}</span>
+        <span class="floating-timer-clock" id="floating-timer-clock">${formatTimer(timerSeconds)}</span>
+      </button>
+      <div class="floating-timer-actions">
+        <button type="button" class="icon-btn icon-btn--ghost" data-timer-action="toggle" title="${timerRunning ? "Pause timer" : "Resume timer"}" aria-label="${timerRunning ? "Pause timer" : "Resume timer"}">
+          ${timerRunning ? ICONS.pause : ICONS.play}
+        </button>
+        <button type="button" class="icon-btn icon-btn--ghost" data-timer-action="dismiss" title="Reset and close timer" aria-label="Reset and close timer">
+          ${ICONS.close}
+        </button>
+      </div>
+    `;
+  }
+
   function updateTimerDisplay() {
-    const el = document.getElementById("study-timer-display");
-    if (el) {
-      el.textContent = formatTimer(window.FolioState.state.timerSeconds);
-    }
+    const formatted = formatTimer(window.FolioState.state.timerSeconds);
+    const studyEl = document.getElementById("study-timer-display");
+    if (studyEl) studyEl.textContent = formatted;
+    const floatEl = document.getElementById("floating-timer-clock");
+    if (floatEl) floatEl.textContent = formatted;
   }
 
   function renderProblemList() {
@@ -514,7 +775,9 @@
     updateRatingProgressBars();
     renderToolbarState();
     renderTopicsBar(tier);
+    renderMosaicBar(tier);
     renderFocusCard(tier);
+    renderFloatingTimer();
 
     if (window.FolioState.state.focusMode && tier && tier.problems.length > 0) {
       return;
@@ -640,14 +903,16 @@
         </div>
 
         <div class="note-drawer">
-          <textarea
-            class="note-textarea"
-            data-note-for="${escapeHtml(problem.id)}"
-            placeholder="Jot down the key observation, edge case, or proof idea..."
-          >${escapeHtml(noteText)}</textarea>
-          <div class="note-hint">
-            <span>Saved automatically in your browser</span>
-            <span class="mono">Esc to close</span>
+          <div class="note-drawer-inner">
+            <textarea
+              class="note-textarea"
+              data-note-for="${escapeHtml(problem.id)}"
+              placeholder="Jot down the key observation, edge case, or proof idea..."
+            >${escapeHtml(noteText)}</textarea>
+            <div class="note-hint">
+              <span>Saved automatically in your browser</span>
+              <span class="mono">Esc to close</span>
+            </div>
           </div>
         </div>
       `;
@@ -669,16 +934,170 @@
     item.classList.add("is-spotlight");
   }
 
+  function getCommandItems(rawQuery) {
+    const q = (rawQuery || "").trim().toLowerCase();
+    const { tiers } = window.FolioRegistry;
+    const { state } = window.FolioState;
+
+    const actions = [
+      {
+        type: "action",
+        action: "pick-random",
+        title: "Pick random unsolved problem",
+        badge: "R",
+        keywords: "random shuffle pick unsolved"
+      },
+      {
+        type: "action",
+        action: "toggle-focus",
+        title: state.focusMode ? "Exit Zen Study Card (Focus Mode)" : "Enter Zen Study Card (Focus Mode)",
+        badge: "F",
+        keywords: "focus zen study card timer"
+      },
+      {
+        type: "action",
+        action: "toggle-mosaic",
+        title: state.mosaicOpen ? "Hide Progress Mosaic" : "Show Progress Mosaic",
+        badge: "M",
+        keywords: "mosaic grid map progress"
+      },
+      {
+        type: "action",
+        action: "toggle-tags",
+        title: state.tagsVeiled ? "Reveal problem tags" : "Hide spoiler tags",
+        badge: "T",
+        keywords: "tags spoiler veil reveal hide"
+      },
+      {
+        type: "action",
+        action: "toggle-theme",
+        title: state.theme === "dark" ? "Switch to Washi Light theme" : "Switch to Sumi Dark theme",
+        badge: "D",
+        keywords: "theme dark light washi sumi"
+      }
+    ];
+
+    for (const tier of tiers) {
+      actions.push({
+        type: "tier",
+        rating: tier.rating,
+        title: `Switch to Rating ${tier.label}`,
+        badge: `${tier.problems.length} probs`,
+        keywords: `tier rating ${tier.label}`
+      });
+    }
+
+    const matchedActions = q
+      ? actions.filter((a) => `${a.title} ${a.keywords}`.toLowerCase().includes(q))
+      : actions.slice(0, 6);
+
+    const matchedProblems = [];
+    for (const tier of tiers) {
+      for (const p of tier.problems) {
+        if (!q) {
+          if (tier.rating === state.activeRating && !window.FolioState.isSolved(p.id) && matchedProblems.length < 6) {
+            matchedProblems.push({ type: "problem", rating: tier.rating, tierLabel: tier.label, problem: p });
+          }
+        } else {
+          const hay = `${p.id} ${p.name} ${(p.tags || []).join(" ")} ${tier.label}`.toLowerCase();
+          if (hay.includes(q)) {
+            matchedProblems.push({ type: "problem", rating: tier.rating, tierLabel: tier.label, problem: p });
+            if (matchedProblems.length >= 18) break;
+          }
+        }
+      }
+      if (matchedProblems.length >= 18) break;
+    }
+
+    return [...matchedProblems, ...matchedActions];
+  }
+
+  function renderCommandPalette() {
+    const backdrop = document.getElementById("cmdk-backdrop");
+    const listEl = document.getElementById("cmdk-list");
+    if (!backdrop || !listEl) return [];
+
+    const { cmdkOpen, cmdkQuery, cmdkIndex } = window.FolioState.state;
+    backdrop.hidden = !cmdkOpen;
+    if (!cmdkOpen) return [];
+
+    const items = getCommandItems(cmdkQuery);
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="cmdk-empty">No matching problems or actions across any tier.</div>`;
+      return items;
+    }
+
+    const clampedIdx = Math.max(0, Math.min(cmdkIndex, items.length - 1));
+    window.FolioState.state.cmdkIndex = clampedIdx;
+
+    let html = "";
+    let shownProblemsHeader = false;
+    let shownActionsHeader = false;
+
+    items.forEach((item, idx) => {
+      const isActive = idx === clampedIdx;
+      if (item.type === "problem") {
+        if (!shownProblemsHeader) {
+          html += `<div class="cmdk-group-label">${cmdkQuery.trim() ? "Problems (All Tiers)" : "Up Next in Current Tier"}</div>`;
+          shownProblemsHeader = true;
+        }
+        const st = window.FolioState.getProblemStatus(item.problem.id);
+        const dotCls = st === "cf-solved" || st === "manual-solved" ? " is-solved" : st === "attempted" ? " is-attempted" : "";
+        html += `
+          <button type="button" class="cmdk-item${isActive ? " is-active" : ""}" data-cmdk-idx="${idx}" role="option" aria-selected="${isActive}">
+            <span class="cmdk-item-left">
+              <span class="cmdk-dot${dotCls}" aria-hidden="true"></span>
+              <span class="cmdk-item-code">${escapeHtml(item.problem.id)}</span>
+              <span class="cmdk-item-title">${escapeHtml(item.problem.name || `Problem ${item.problem.id}`)}</span>
+            </span>
+            <span class="cmdk-item-right">
+              <span class="cmdk-badge">${escapeHtml(item.tierLabel)}</span>
+            </span>
+          </button>
+        `;
+      } else {
+        if (!shownActionsHeader) {
+          html += `<div class="cmdk-group-label">Quick Actions</div>`;
+          shownActionsHeader = true;
+        }
+        html += `
+          <button type="button" class="cmdk-item${isActive ? " is-active" : ""}" data-cmdk-idx="${idx}" role="option" aria-selected="${isActive}">
+            <span class="cmdk-item-left">
+              <span class="cmdk-item-title">${escapeHtml(item.title)}</span>
+            </span>
+            <span class="cmdk-item-right">
+              <span class="cmdk-badge">${escapeHtml(item.badge)}</span>
+            </span>
+          </button>
+        `;
+      }
+    });
+
+    listEl.innerHTML = html;
+    listEl.querySelector(".cmdk-item.is-active")?.scrollIntoView({ block: "nearest" });
+    return items;
+  }
+
   window.FolioUI = {
+    sound,
     renderThemeButton,
+    renderSoundButton,
     renderHandleArea,
     renderRatingRail,
     updateRatingProgressBars,
     positionRatingIndicator,
     renderProblemList,
+    renderFloatingTimer,
+    renderCommandPalette,
+    getCommandItems,
     updateTimerDisplay,
     getFilteredProblems,
     spotlightProblem,
+    pulseProgressRing,
+    spawnInkFlecks,
+    markJustStamped,
+    showMosaicTooltip,
+    hideMosaicTooltip,
     showToast
   };
 })();

@@ -23,14 +23,23 @@
     filter: "all",
     selectedTag: "",
     topicsOpen: false,
+    mosaicOpen: saved.mosaicOpen !== undefined ? Boolean(saved.mosaicOpen) : true,
+    soundEnabled: saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true,
     search: "",
     tagsVeiled: saved.tagsVeiled !== undefined ? Boolean(saved.tagsVeiled) : true,
     focusedIndex: -1,
     openNotes: new Set(),
 
-    // Zen Study Card (Focus Mode)
+    // Command Palette
+    cmdkOpen: false,
+    cmdkQuery: "",
+    cmdkIndex: 0,
+
+    // Zen Study Card (Focus Mode) & Persistent Think Timer
     focusMode: false,
     focusProblemId: null,
+    timerProblemId: null,
+    timerRating: null,
     timerSeconds: 0,
     timerRunning: false,
 
@@ -52,6 +61,8 @@
       theme: state.theme,
       activeRating: state.activeRating,
       tagsVeiled: state.tagsVeiled,
+      mosaicOpen: state.mosaicOpen,
+      soundEnabled: state.soundEnabled,
       userInfo: state.userInfo,
       cfSolved: Array.from(state.cfSolved),
       cfAttempted: Array.from(state.cfAttempted),
@@ -147,6 +158,18 @@
     return state.tagsVeiled;
   }
 
+  function toggleMosaic() {
+    state.mosaicOpen = !state.mosaicOpen;
+    persist();
+    return state.mosaicOpen;
+  }
+
+  function toggleSound() {
+    state.soundEnabled = !state.soundEnabled;
+    persist();
+    return state.soundEnabled;
+  }
+
   window.FolioState = {
     state,
     persist,
@@ -159,6 +182,8 @@
     clearHandle,
     setTheme,
     setActiveRating,
-    toggleTagsVeiled
+    toggleTagsVeiled,
+    toggleMosaic,
+    toggleSound
   };
 })();

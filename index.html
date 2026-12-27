@@ -25,7 +25,13 @@
       </div>
 
       <div class="topbar-controls">
+        <button type="button" class="cmdk-trigger" id="cmdk-trigger" title="Open Command Palette (⌘K / Ctrl+K)" aria-label="Open Command Palette">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+          <span>Jump</span>
+          <kbd class="kbd">⌘K</kbd>
+        </button>
         <div id="handle-area"></div>
+        <button type="button" class="icon-btn" id="sound-toggle" aria-label="Toggle tactile sounds"></button>
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
       </div>
     </header>
@@ -62,6 +68,10 @@
           <button type="button" class="filter-btn" data-filter="saved">Saved</button>
         </div>
 
+        <button type="button" class="pill-btn" id="toggle-mosaic-btn" title="Toggle 100-problem Progress Mosaic (M)">
+          Mosaic
+        </button>
+
         <button type="button" class="pill-btn" id="toggle-topics-btn" title="Browse and filter by topic">
           Topics
         </button>
@@ -92,7 +102,18 @@
     </section>
 
     <!-- Collapsible Topic Filter Strip -->
-    <section class="topics-bar" id="topics-bar" aria-label="Topic filters" hidden></section>
+    <div class="collapsible-panel" id="topics-panel" aria-hidden="true">
+      <div class="collapsible-inner">
+        <section class="topics-bar" id="topics-bar" aria-label="Topic filters"></section>
+      </div>
+    </div>
+
+    <!-- Interactive 100-Cell Progress Mosaic -->
+    <div class="collapsible-panel" id="mosaic-panel" aria-hidden="true">
+      <div class="collapsible-inner">
+        <section class="mosaic-bar" id="mosaic-bar" aria-label="Problem progress mosaic"></section>
+      </div>
+    </div>
 
     <!-- Razor-Thin Progress Ribbon -->
     <div class="progress-ribbon" aria-hidden="true">
@@ -118,10 +139,12 @@
     <!-- Quiet Keyboard Legend -->
     <footer class="footer">
       <div class="kbd-legend" aria-label="Keyboard shortcuts">
+        <span class="kbd-item"><kbd class="kbd">⌘K</kbd> jump</span>
         <span class="kbd-item"><kbd class="kbd">J</kbd><kbd class="kbd">K</kbd> navigate</span>
         <span class="kbd-item"><kbd class="kbd">Enter</kbd> open</span>
         <span class="kbd-item"><kbd class="kbd">R</kbd> pick one</span>
         <span class="kbd-item"><kbd class="kbd">F</kbd> focus</span>
+        <span class="kbd-item"><kbd class="kbd">M</kbd> mosaic</span>
         <span class="kbd-item"><kbd class="kbd">T</kbd> tags</span>
         <span class="kbd-item"><kbd class="kbd">N</kbd> note</span>
         <span class="kbd-item"><kbd class="kbd">D</kbd> theme</span>
@@ -133,6 +156,36 @@
       </div>
     </footer>
   </main>
+
+  <!-- Floating Mosaic Tooltip -->
+  <div class="mosaic-tooltip" id="mosaic-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <!-- Persistent Floating Think Timer Pill -->
+  <div class="floating-timer" id="floating-timer" hidden></div>
+
+  <!-- Cross-Tier Command Palette (⌘K) -->
+  <div class="cmdk-backdrop" id="cmdk-backdrop" hidden>
+    <div class="cmdk-dialog" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="cmdk-header">
+        <svg class="cmdk-search-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+        <input
+          type="text"
+          class="cmdk-input"
+          id="cmdk-input"
+          placeholder="Jump to any problem (800–1000+), topic, or action..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd class="kbd">Esc</kbd>
+      </div>
+      <div class="cmdk-list" id="cmdk-list" role="listbox"></div>
+      <div class="cmdk-footer">
+        <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> move</span>
+        <span><kbd class="kbd">Enter</kbd> select</span>
+        <span><kbd class="kbd">Shift+Enter</kbd> focus card</span>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
