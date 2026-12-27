@@ -107,12 +107,8 @@
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   background: var(--accent);
-  color: #faf8f3;
+  color: var(--on-accent);
   transition: opacity 0.2s var(--ease-smooth), transform 0.15s var(--ease-spring);
-}
-
-[data-theme="dark"] .handle-submit {
-  color: #141412;
 }
 
 .handle-submit:hover {
@@ -763,11 +759,7 @@
 }
 
 .mosaic-cell.is-solved.is-bookmarked::after {
-  background: #faf8f3;
-}
-
-[data-theme="dark"] .mosaic-cell.is-solved.is-bookmarked::after {
-  background: #141412;
+  background: var(--on-accent);
 }
 
 .mosaic-cell.is-focused {
@@ -932,14 +924,10 @@
   padding: 9px 16px;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #faf8f3;
+  color: var(--on-accent);
   font-size: 13.5px;
   font-weight: 500;
   transition: opacity 0.18s, transform 0.15s var(--ease-spring);
-}
-
-[data-theme="dark"] .study-open-btn {
-  color: #141412;
 }
 
 .study-open-btn:hover {
@@ -1164,11 +1152,7 @@
 .check-btn.is-solved {
   background: var(--accent);
   border-color: var(--accent);
-  color: #faf8f3;
-}
-
-[data-theme="dark"] .check-btn.is-solved {
-  color: #141412;
+  color: var(--on-accent);
 }
 
 .check-btn.is-attempted {
@@ -1889,7 +1873,7 @@ html.is-theme-transition::view-transition-new(root) {
   z-index: 0;
 }
 
-[data-theme="dark"] .study-card::before {
+[data-surface="dark"] .study-card::before {
   background: radial-gradient(
     360px circle at var(--mx, 50%) var(--my, 50%),
     rgba(235, 231, 221, 0.065),
@@ -1914,8 +1898,8 @@ html.is-theme-transition::view-transition-new(root) {
   width: 62px;
   height: 62px;
   border-radius: 10px;
-  border: 2.2px solid #b34233;
-  color: #b34233;
+  border: 2.2px solid var(--hanko);
+  color: var(--hanko);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1925,14 +1909,8 @@ html.is-theme-transition::view-transition-new(root) {
   opacity: 0.84;
   pointer-events: none;
   user-select: none;
-  box-shadow: inset 0 0 0 2px var(--bg-elevated), inset 0 0 0 3.2px rgba(179, 66, 51, 0.55);
+  box-shadow: inset 0 0 0 2px var(--bg-elevated), inset 0 0 0 3.2px var(--hanko-ring);
   z-index: 2;
-}
-
-[data-theme="dark"] .hanko-stamp {
-  border-color: #d96b5b;
-  color: #d96b5b;
-  box-shadow: inset 0 0 0 2px var(--bg-elevated), inset 0 0 0 3.2px rgba(217, 107, 91, 0.55);
 }
 
 .hanko-kanji {
@@ -2023,6 +2001,118 @@ html.is-theme-transition::view-transition-new(root) {
 /* --- Muted Sound Toggle State --- */
 .icon-btn.is-muted {
   color: var(--ink-faint);
+}
+
+/* --- Tactile Desk Mood Swatch Picker --- */
+.mood-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.mood-swatch {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: linear-gradient(135deg, var(--swatch-bg) 52%, var(--swatch-accent) 52%);
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-smooth), border-color 0.2s;
+}
+
+.mood-swatch:hover {
+  transform: scale(1.22);
+}
+
+.mood-swatch:active {
+  transform: scale(0.95);
+}
+
+.mood-swatch.is-active {
+  transform: scale(1.12);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3.2px var(--accent);
+}
+
+/* --- Row Watercolor Ink-Bloom Sweep & Inline AC Stamp --- */
+.problem-row {
+  overflow: hidden;
+}
+
+.problem-item.just-solved-row .problem-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent-soft) 28%,
+    var(--aura-warm) 52%,
+    transparent 85%
+  );
+  transform: translateX(-100%);
+  animation: rowInkWash 0.85s var(--ease-spring) forwards;
+  z-index: 0;
+}
+
+.problem-row > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes rowInkWash {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(115%);
+    opacity: 0;
+  }
+}
+
+.row-ac-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1.4px solid var(--hanko);
+  color: var(--hanko);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  transform: rotate(-5deg);
+  flex-shrink: 0;
+  animation: rowStampPop 0.42s var(--ease-spring) forwards;
+}
+
+@keyframes rowStampPop {
+  0% {
+    transform: rotate(-16deg) scale(1.75);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(-3deg) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-5deg) scale(1);
+    opacity: 0.92;
+  }
 }
 
 @media (max-width: 720px) {

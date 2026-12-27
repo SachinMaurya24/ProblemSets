@@ -27,8 +27,9 @@
   let toastTimer = null;
   let justStampedId = null;
   let audioCtx = null;
+  let noiseBuffer = null;
 
-  /* --- Synthesized Zero-File Web Audio Tactile Soundscape --- */
+  /* --- Synthesized Zero-File Web Audio Expressive Soundscape --- */
   function getAudioCtx() {
     if (!window.FolioState?.state?.soundEnabled) return null;
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -40,7 +41,19 @@
     return audioCtx;
   }
 
-  function playTone(freq, endFreq, duration, gainPeak, type = "sine", delay = 0) {
+  function getNoiseBuffer(ctx) {
+    if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+    const len = Math.floor(ctx.sampleRate * 0.4);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseBuffer = buf;
+    return buf;
+  }
+
+  function playTone(freq, endFreq, duration, gainPeak, type = "sine", delay = 0, attack = 0.005) {
     const ctx = getAudioCtx();
     if (!ctx) return;
     try {
@@ -48,37 +61,193 @@
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(Math.max(20, freq), now);
       if (endFreq !== freq) {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
       }
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(gainPeak, now + 0.004);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + attack);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + duration + 0.01);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  function playNoise(duration, startFreq, endFreq, q, gainPeak, delay = 0, filterType = "bandpass") {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.Q.setValueAtTime(q, now);
+      filter.frequency.setValueAtTime(Math.max(40, startFreq), now);
+      if (endFreq !== startFreq) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      }
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainPeak, now + Math.min(0.015, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + duration + 0.02);
     } catch {
       // Ignore audio errors
     }
   }
 
   const sound = {
-    tick() {
-      playTone(920, 420, 0.022, 0.018, "triangle");
+    // 1. Accepted! Joyful "Yippee!" rising chime + crisp hanko stamp thump
+    ac() {
+      playTone(150, 68, 0.08, 0.05, "triangle", 0, 0.003); // tactile stamp thump
+      playTone(523.25, 587.33, 0.085, 0.042, "triangle", 0.02, 0.004); // "yip-"
+      playTone(659.25, 783.99, 0.095, 0.044, "triangle", 0.095, 0.004);
+      playTone(783.99, 1046.5, 0.22, 0.052, "sine", 0.17, 0.006); // "-peee!"
+      playTone(1567.98, 2093.0, 0.19, 0.02, "sine", 0.19, 0.008); // sparkle overtone
     },
-    tap() {
-      playTone(340, 190, 0.042, 0.03, "sine");
+
+    // Undo / uncheck solve: gentle downward bloop
+    uncheck() {
+      playTone(440, 255, 0.095, 0.032, "sine", 0, 0.004);
+      playTone(255, 196, 0.08, 0.022, "triangle", 0.055, 0.004);
     },
-    stamp() {
-      playTone(155, 62, 0.095, 0.055, "triangle");
-      playTone(523.25, 523.25, 0.14, 0.028, "sine", 0.025);
+
+    // 2. Casino Slot / Wheel-of-Fortune ratchet tick (climbs slightly with suspense)
+    casinoTick(step = 0, total = 9) {
+      const progress = Math.min(1, step / Math.max(1, total));
+      const pegPitch = 680 + progress * 420;
+      playNoise(0.022, 2600, 1400, 3.2, 0.048, 0, "bandpass"); // crisp wheel peg clack
+      playTone(pegPitch, pegPitch * 0.62, 0.036, 0.034, "square", 0, 0.002); // slot reel ping
     },
+
+    // Casino Jackpot bell + shimmering coin cascade when random problem lands
+    casinoJackpot() {
+      const notes = [783.99, 987.77, 1174.66, 1567.98]; // G5 B5 D6 G6
+      notes.forEach((f, idx) => {
+        const t = idx * 0.055;
+        playTone(f, f, 0.22, 0.038, "triangle", t, 0.003);
+        playTone(f * 2, f * 2, 0.16, 0.016, "sine", t + 0.01, 0.003); // metallic bell overtone
+      });
+      // Tiny coin clinks at the tail
+      playTone(2637, 2793, 0.09, 0.018, "sine", 0.22, 0.002);
+      playTone(3136, 3322, 0.11, 0.016, "sine", 0.275, 0.002);
+    },
+
+    // 3. Milestone / Tier Mastered / Fresh CF ACs: celebratory fanfare chord
     milestone() {
-      playTone(523.25, 523.25, 0.16, 0.032, "sine", 0);
-      playTone(659.25, 659.25, 0.2, 0.034, "sine", 0.075);
-      playTone(783.99, 783.99, 0.28, 0.03, "sine", 0.15);
+      const chord = [523.25, 659.25, 783.99, 987.77, 1046.5];
+      chord.forEach((f, i) => {
+        playTone(f, f, 0.34, 0.034, "sine", i * 0.06, 0.006);
+        playTone(f * 1.5, f * 1.5, 0.24, 0.012, "triangle", i * 0.06 + 0.015, 0.006);
+      });
+      playTone(2093, 2093, 0.36, 0.018, "sine", 0.28, 0.01);
+    },
+
+    // 4. Desk Mood ink-wash whoosh + water-drop chime
+    moodWash() {
+      playNoise(0.28, 280, 1250, 1.4, 0.035, 0, "bandpass");
+      playTone(460, 720, 0.14, 0.026, "sine", 0.05, 0.01);
+    },
+
+    // 5. Rating Tier switch: magnetic ladder marimba pitched by rating
+    tierSlide(rating = 800) {
+      const steps = Math.max(0, Math.min(12, Math.round((Number(rating) - 800) / 100)));
+      const scale = [329.63, 369.99, 415.3, 440, 493.88, 554.37, 587.33, 659.25, 739.99, 783.99, 880, 987.77, 1046.5];
+      const base = scale[steps] || 440;
+      playTone(base, base * 0.99, 0.11, 0.036, "triangle", 0, 0.004);
+      playTone(base * 2, base * 1.98, 0.07, 0.012, "sine", 0.005, 0.003);
+    },
+
+    // 6. Bookmark save / unsave: crisp paper-clip pin
+    bookmark(saved = true) {
+      if (saved) {
+        playNoise(0.035, 3200, 1800, 2.0, 0.022, 0, "highpass");
+        playTone(620, 880, 0.07, 0.028, "sine", 0.01, 0.003);
+      } else {
+        playTone(540, 360, 0.065, 0.022, "sine", 0, 0.003);
+      }
+    },
+
+    // 7. Margin Note drawer: soft paper flip / pencil brush
+    noteToggle(opening = true) {
+      playNoise(0.065, opening ? 1400 : 2200, opening ? 2800 : 900, 1.6, 0.026, 0, "bandpass");
+      playTone(opening ? 380 : 300, opening ? 460 : 240, 0.05, 0.016, "sine", 0.01, 0.004);
+    },
+
+    // 8. Zen Focus Mode: calm singing-bowl resonance on enter, soft exhale on exit
+    focusEnter() {
+      playTone(396, 396, 0.45, 0.032, "sine", 0, 0.018);
+      playTone(396 * 2.0, 396 * 2.0, 0.36, 0.012, "sine", 0.01, 0.02);
+      playTone(396 * 3.0, 396 * 3.0, 0.22, 0.006, "sine", 0.02, 0.015);
+    },
+
+    focusExit() {
+      playTone(494, 330, 0.16, 0.024, "sine", 0, 0.008);
+      playNoise(0.11, 1600, 500, 1.5, 0.016, 0, "bandpass");
+    },
+
+    // 9. Think Timer: mechanical stopwatch clicks & spring rewind
+    timerStart() {
+      playNoise(0.016, 3800, 2400, 4.0, 0.036, 0, "bandpass");
+      playTone(1100, 1320, 0.04, 0.024, "triangle", 0.008, 0.002);
+    },
+
+    timerPause() {
+      playNoise(0.016, 2600, 1400, 3.5, 0.03, 0, "bandpass");
+      playTone(680, 520, 0.045, 0.022, "triangle", 0.006, 0.002);
+    },
+
+    timerReset() {
+      playTone(760, 280, 0.11, 0.026, "sawtooth", 0, 0.004);
+      playNoise(0.05, 2200, 900, 2.5, 0.02, 0.02, "bandpass");
+    },
+
+    // 10. Spoiler Tag Veil: soft shimmer reveal / hush veil
+    tagVeil(veiled = true) {
+      if (veiled) {
+        playNoise(0.09, 2400, 700, 1.8, 0.022, 0, "bandpass");
+        playTone(580, 380, 0.08, 0.018, "sine", 0, 0.006);
+      } else {
+        playNoise(0.09, 800, 3200, 1.8, 0.022, 0, "bandpass");
+        playTone(480, 740, 0.09, 0.022, "sine", 0.01, 0.006);
+      }
+    },
+
+    // 11. Command Palette pop
+    cmdkOpen() {
+      playTone(260, 620, 0.055, 0.028, "sine", 0, 0.003);
+      playNoise(0.018, 3000, 1800, 3.0, 0.018, 0, "bandpass");
+    },
+
+    // 12. Delicate mosaic tile hover & generic micro-clicks
+    mosaicHover(index = 0) {
+      const pitch = 780 + (index % 12) * 32;
+      playTone(pitch, pitch * 0.72, 0.02, 0.013, "triangle", 0, 0.002);
+    },
+
+    tick() {
+      playTone(860, 440, 0.022, 0.018, "triangle", 0, 0.002);
+    },
+
+    tap() {
+      playTone(340, 195, 0.04, 0.026, "sine", 0, 0.003);
+    },
+
+    // Alias kept for backwards compatibility
+    stamp() {
+      this.ac();
     }
   };
 
@@ -135,12 +304,24 @@
   }
 
   function renderThemeButton() {
-    const btn = document.getElementById("theme-toggle");
-    if (!btn) return;
-    const isDark = window.FolioState.state.theme === "dark";
-    btn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
-    btn.title = isDark ? "Switch to Washi Light (D)" : "Switch to Sumi Dark (D)";
-    btn.setAttribute("aria-label", btn.title);
+    const picker = document.getElementById("mood-picker");
+    if (!picker) return;
+    const current = window.FolioState.state.theme;
+    const moods = window.FolioState.MOODS || [];
+    picker.innerHTML = moods
+      .map((m) => {
+        const active = m.id === current;
+        return `<button
+          type="button"
+          class="mood-swatch${active ? " is-active" : ""}"
+          data-mood="${escapeHtml(m.id)}"
+          style="--swatch-bg:${m.bg};--swatch-accent:${m.accent}"
+          title="${escapeHtml(m.label)} mood (D to cycle)"
+          aria-label="Switch to ${escapeHtml(m.label)} mood"
+          aria-pressed="${active}"
+        ></button>`;
+      })
+      .join("");
   }
 
   function renderSoundButton() {
@@ -157,6 +338,33 @@
     justStampedId = problemId;
   }
 
+  function flashSolvedRow(problemId) {
+    if (!problemId) return;
+    const item = document.querySelector(`.problem-item[data-id="${CSS.escape(problemId)}"]`);
+    if (!item) return;
+    item.classList.remove("just-solved-row");
+    void item.offsetWidth;
+    item.classList.add("just-solved-row");
+
+    const link = item.querySelector(".problem-title-link");
+    if (link && !link.querySelector(".row-ac-stamp")) {
+      const stamp = document.createElement("span");
+      stamp.className = "row-ac-stamp";
+      stamp.textContent = "AC";
+      link.appendChild(stamp);
+    }
+    setTimeout(() => item.classList.remove("just-solved-row"), 920);
+  }
+
+  function pulseAmbientMilestone() {
+    const stage = document.getElementById("ambient-stage");
+    if (!stage) return;
+    stage.classList.remove("is-milestone-pulse");
+    void stage.offsetWidth;
+    stage.classList.add("is-milestone-pulse");
+    setTimeout(() => stage.classList.remove("is-milestone-pulse"), 1200);
+  }
+
   function spawnInkFlecks(originEl) {
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rect = originEl?.getBoundingClientRect?.();
@@ -165,10 +373,13 @@
 
     const layer = document.createElement("div");
     layer.className = "ink-fleck-layer";
-    const isDark = window.FolioState.state.theme === "dark";
-    const colors = isDark
-      ? ["#7da691", "#cfa062", "#d96b5b", "#a2c7b4"]
-      : ["#365647", "#9c6a2e", "#b34233", "#5c7d6c"];
+    const cs = getComputedStyle(document.documentElement);
+    const colors = [
+      cs.getPropertyValue("--accent").trim() || "#365647",
+      cs.getPropertyValue("--attempted").trim() || "#9c6a2e",
+      cs.getPropertyValue("--hanko").trim() || "#b34233",
+      cs.getPropertyValue("--accent-ink").trim() || "#5c7d6c"
+    ];
 
     const count = 10;
     for (let i = 0; i < count; i++) {
@@ -359,6 +570,7 @@
     const stats = getTierStats(tier);
     const ratio = stats.total > 0 ? stats.solved / stats.total : 0;
     const offset = RING_CIRCUMFERENCE * (1 - ratio);
+    document.documentElement.style.setProperty("--tier-progress", ratio.toFixed(3));
 
     const ringFill = document.getElementById("progress-ring-fill");
     const ribbonFill = document.getElementById("progress-ribbon-fill");
@@ -971,10 +1183,18 @@
       {
         type: "action",
         action: "toggle-theme",
-        title: state.theme === "dark" ? "Switch to Washi Light theme" : "Switch to Sumi Dark theme",
+        title: "Cycle Desk Mood theme",
         badge: "D",
-        keywords: "theme dark light washi sumi"
-      }
+        keywords: "theme mood dark light washi sumi matcha blueprint espresso"
+      },
+      ...(window.FolioState.MOODS || []).map((m) => ({
+        type: "action",
+        action: "set-theme",
+        theme: m.id,
+        title: `Desk Mood: ${m.label}`,
+        badge: state.theme === m.id ? "Active" : "Mood",
+        keywords: `theme mood ${m.label.toLowerCase()} ${m.id} ${m.surface}`
+      }))
     ];
 
     for (const tier of tiers) {
@@ -1094,6 +1314,8 @@
     getFilteredProblems,
     spotlightProblem,
     pulseProgressRing,
+    pulseAmbientMilestone,
+    flashSolvedRow,
     spawnInkFlecks,
     markJustStamped,
     showMosaicTooltip,

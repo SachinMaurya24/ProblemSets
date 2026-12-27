@@ -18,8 +18,16 @@
     return null;
   }
 
-  function toggleThemeWithWash(originEvent) {
-    const next = state.theme === "dark" ? "light" : "dark";
+  function toggleThemeWithWash(originEvent, targetTheme) {
+    const moods = window.FolioState.MOODS || [];
+    let next = targetTheme;
+    if (!next) {
+      const idx = moods.findIndex((m) => m.id === state.theme);
+      next = moods[(idx + 1) % moods.length]?.id || "light";
+    }
+    if (next === state.theme) return;
+
+    const moodMeta = window.FolioState.getMoodMeta(next);
     const apply = () => {
       window.FolioState.setTheme(next);
       window.FolioUI.renderThemeButton();
@@ -27,11 +35,15 @@
 
     if (typeof document.startViewTransition !== "function" || prefersReducedMotion()) {
       apply();
+      window.FolioUI.showToast(`Desk Mood · ${moodMeta.label}`);
       return;
     }
 
-    const btn = document.getElementById("theme-toggle");
-    const rect = btn ? btn.getBoundingClientRect() : null;
+    const targetEl =
+      originEvent?.target?.closest?.(".mood-swatch") ||
+      document.querySelector(`.mood-swatch[data-mood="${CSS.escape(next)}"]`) ||
+      document.getElementById("mood-picker");
+    const rect = targetEl ? targetEl.getBoundingClientRect() : null;
     const x =
       originEvent && typeof originEvent.clientX === "number" && originEvent.clientX > 0
         ? originEvent.clientX
@@ -63,7 +75,7 @@
             ]
           },
           {
-            duration: 420,
+            duration: 440,
             easing: "cubic-bezier(0.22, 1, 0.36, 1)",
             pseudoElement: "::view-transition-new(root)"
           }
@@ -74,6 +86,7 @@
     transition.finished.finally(() => {
       document.documentElement.classList.remove("is-theme-transition");
     });
+    window.FolioUI.showToast(`Desk Mood · ${moodMeta.label}`);
   }
 
   function celebrateSolve(problemId, originEl) {
@@ -86,7 +99,7 @@
     }
 
     const total = tier.problems.length;
-    const isMilestone = solved === 25 || solved === 50 || solved === 75 || solved === total;
+    const isMilestone = solved === 10 || solved === 25 || solved === 50 || solved === 75 || solved === total;
     window.FolioUI.pulseProgressRing(isMilestone);
 
     const freshBtn = problemId
@@ -94,9 +107,11 @@
       : null;
     if (freshBtn) freshBtn.classList.add("just-checked");
 
+    window.FolioUI.flashSolvedRow(problemId);
     window.FolioUI.spawnInkFlecks(originEl || freshBtn);
 
     if (isMilestone) {
+      window.FolioUI.pulseAmbientMilestone();
       window.FolioUI.sound.milestone();
       const msg =
         solved === total
@@ -104,7 +119,7 @@
           : `Milestone · ${solved} / ${total} solved in Rating ${tier.label}`;
       window.FolioUI.showToast(msg);
     } else {
-      window.FolioUI.sound.stamp();
+      window.FolioUI.sound.ac();
     }
   }
 
@@ -171,6 +186,7 @@
     const sourceRow = document.querySelector(`.problem-item[data-id="${CSS.escape(targetId)}"] .problem-row`);
     if (sourceRow) sourceRow.style.viewTransitionName = "study-focus";
 
+    window.FolioUI.sound.focusEnter();
     const transition = withViewTransition(() => {
       state.focusMode = true;
       window.FolioUI.renderProblemList();
@@ -189,6 +205,7 @@
 
   function exitFocusMode() {
     if (!state.focusMode) return;
+    window.FolioUI.sound.focusExit();
     withViewTransition(() => {
       state.focusMode = false;
       window.FolioUI.renderProblemList();
@@ -224,13 +241,21 @@
     const handle = (handleInput || state.userInfo?.handle || "").trim();
     if (!handle || state.isSyncing) return;
 
+    const prevSolvedCount = state.cfSolved.size;
     state.isSyncing = true;
     window.FolioUI.renderHandleArea();
 
     try {
       const result = await window.FolioAPI.syncHandle(handle);
       window.FolioState.applySyncResult(result);
-      window.FolioUI.showToast(`Synced ${result.userInfo.handle} · ${result.solvedIds.length} solved on CF`);
+      const gained = Math.max(0, result.solvedIds.length - prevSolvedCount);
+      if (gained > 0 && prevSolvedCount > 0) {
+        window.FolioUI.pulseAmbientMilestone();
+        window.FolioUI.sound.milestone();
+        window.FolioUI.showToast(`Synced ${result.userInfo.handle} · +${gained} new AC${gained > 1 ? "s" : "" }!`);
+      } else {
+        window.FolioUI.showToast(`Synced ${result.userInfo.handle} · ${result.solvedIds.length} solved on CF`);
+      }
     } catch (err) {
       window.FolioUI.showToast(err.message || "Could not sync handle.");
     } finally {
@@ -320,14 +345,14 @@
 
     const pick = unsolved[Math.floor(Math.random() * unsolved.length)];
 
-    const finalizePick = () => {
+    const finalizePick = (playWinSound = false) => {
+      if (playWinSound) window.FolioUI.sound.casinoJackpot();
       if (state.focusMode) {
         resetTimer();
         state.focusProblemId = pick.id;
         state.timerProblemId = pick.id;
         state.timerRating = state.activeRating;
         window.FolioUI.renderProblemList();
-        window.FolioUI.sound.tap();
         window.FolioUI.showToast(`Picked ${pick.id} · ${pick.name || "Ready to solve"}`);
         return;
       }
@@ -342,14 +367,14 @@
     // Decelerating Mosaic Roulette when Mosaic is visible in ledger mode
     const canRoulette = !state.focusMode && state.mosaicOpen && unsolved.length >= 2 && !prefersReducedMotion();
     if (!canRoulette) {
-      finalizePick();
+      finalizePick(true);
       return;
     }
 
     isRouletting = true;
     const pickBtn = document.getElementById("pick-random-btn");
     if (pickBtn) {
-      pickBtn.textContent = "Picking…";
+      pickBtn.textContent = "Spinning…";
       pickBtn.disabled = true;
     }
 
@@ -375,7 +400,7 @@
       }
 
       if (isLast) {
-        window.FolioUI.sound.milestone();
+        window.FolioUI.sound.casinoJackpot();
         setTimeout(() => {
           if (prevCell) prevCell.classList.remove("is-roulette-win");
           isRouletting = false;
@@ -383,12 +408,12 @@
             pickBtn.textContent = "Pick One";
             pickBtn.disabled = false;
           }
-          finalizePick();
+          finalizePick(false);
         }, 280);
         return;
       }
 
-      window.FolioUI.sound.tick();
+      window.FolioUI.sound.casinoTick(step, delays.length - 1);
       const wait = delays[step];
       step += 1;
       setTimeout(runHop, wait);
@@ -399,6 +424,7 @@
 
   /* --- Cross-Tier Command Palette (⌘K) --- */
   function openCommandPalette() {
+    window.FolioUI.sound.cmdkOpen();
     state.cmdkOpen = true;
     state.cmdkQuery = "";
     state.cmdkIndex = 0;
@@ -426,6 +452,7 @@
     }
 
     if (item.type === "tier") {
+      window.FolioUI.sound.tierSlide(item.rating);
       activateRating(item.rating);
       return;
     }
@@ -436,19 +463,48 @@
         if (state.focusMode) exitFocusMode();
         else enterFocusMode();
       } else if (item.action === "toggle-mosaic") {
+        window.FolioUI.sound.tap();
         window.FolioState.toggleMosaic();
         window.FolioUI.renderProblemList();
       } else if (item.action === "toggle-tags") {
         const veiled = window.FolioState.toggleTagsVeiled();
+        window.FolioUI.sound.tagVeil(veiled);
         window.FolioUI.renderProblemList();
         window.FolioUI.showToast(veiled ? "Tags veiled (hover to peek)" : "Tags visible");
       } else if (item.action === "toggle-theme") {
+        window.FolioUI.sound.moodWash();
         toggleThemeWithWash();
+      } else if (item.action === "set-theme" && item.theme) {
+        window.FolioUI.sound.moodWash();
+        toggleThemeWithWash(null, item.theme);
       }
     }
   }
 
   function bindEvents() {
+    // Cursor-tracked "Desk Lamp" dot-grid spotlight (rAF-throttled)
+    let cursorRaf = null;
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        if (prefersReducedMotion()) return;
+        if (cursorRaf) return;
+        const x = e.clientX;
+        const y = e.clientY;
+        cursorRaf = requestAnimationFrame(() => {
+          document.documentElement.style.setProperty("--cursor-x", `${x}px`);
+          document.documentElement.style.setProperty("--cursor-y", `${y}px`);
+          document.documentElement.style.setProperty("--cursor-active", "1");
+          cursorRaf = null;
+        });
+      },
+      { passive: true }
+    );
+
+    document.documentElement.addEventListener("mouseleave", () => {
+      document.documentElement.style.setProperty("--cursor-active", "0");
+    });
+
     // Tactile sound toggle
     document.getElementById("sound-toggle")?.addEventListener("click", () => {
       const enabled = window.FolioState.toggleSound();
@@ -457,10 +513,12 @@
       window.FolioUI.showToast(enabled ? "Tactile sounds on" : "Tactile sounds muted");
     });
 
-    // Theme toggle with circular ink-wash transition
-    document.getElementById("theme-toggle")?.addEventListener("click", (e) => {
-      window.FolioUI.sound.tap();
-      toggleThemeWithWash(e);
+    // Desk Mood swatch picker with circular ink-wash transition
+    document.getElementById("mood-picker")?.addEventListener("click", (e) => {
+      const swatch = e.target.closest(".mood-swatch");
+      if (!swatch) return;
+      window.FolioUI.sound.moodWash();
+      toggleThemeWithWash(e, swatch.dataset.mood);
     });
 
     // Command Palette trigger & modal events
@@ -533,8 +591,9 @@
     document.getElementById("rating-rail")?.addEventListener("click", (e) => {
       const tab = e.target.closest(".rating-tab");
       if (!tab) return;
-      window.FolioUI.sound.tap();
-      activateRating(Number(tab.dataset.rating));
+      const rating = Number(tab.dataset.rating);
+      window.FolioUI.sound.tierSlide(rating);
+      activateRating(rating);
     });
 
     // Filter pills
@@ -563,7 +622,7 @@
         const now = performance.now();
         if (now - lastHoverTickAt > 55) {
           lastHoverTickAt = now;
-          window.FolioUI.sound.tick();
+          window.FolioUI.sound.mosaicHover(Number(cell.dataset.mosaicNum) || 0);
         }
       }
     });
@@ -607,6 +666,7 @@
     // Spoiler-free tag veil toggle
     document.getElementById("toggle-tags-btn")?.addEventListener("click", () => {
       const veiled = window.FolioState.toggleTagsVeiled();
+      window.FolioUI.sound.tagVeil(veiled);
       window.FolioUI.renderProblemList();
       window.FolioUI.showToast(veiled ? "Tags veiled (hover to peek)" : "Tags visible");
     });
@@ -701,18 +761,20 @@
           const freshStudyBtn = document.querySelector('.study-card [data-focus-action="toggle-check"]');
           celebrateSolve(id, freshStudyBtn);
         } else {
-          window.FolioUI.sound.tap();
+          window.FolioUI.sound.uncheck();
         }
       } else if (action === "toggle-bookmark") {
-        window.FolioUI.sound.tap();
         const saved = window.FolioState.toggleBookmark(id);
+        window.FolioUI.sound.bookmark(saved);
         window.FolioUI.renderProblemList();
         window.FolioUI.showToast(saved ? `Saved ${id} for revision` : `Removed ${id} from saved`);
       } else if (action === "timer-toggle") {
-        window.FolioUI.sound.tap();
+        const willRun = !state.timerRunning;
+        if (willRun) window.FolioUI.sound.timerStart();
+        else window.FolioUI.sound.timerPause();
         toggleTimer();
       } else if (action === "timer-reset") {
-        window.FolioUI.sound.tick();
+        window.FolioUI.sound.timerReset();
         resetTimer();
         window.FolioUI.renderProblemList();
       }
@@ -738,7 +800,6 @@
       if (action === "filter-tag") {
         selectTag(actionBtn.dataset.tag);
       } else if (action === "open-focus") {
-        window.FolioUI.sound.tap();
         enterFocusMode(id);
       } else if (action === "toggle-check") {
         const res = window.FolioState.toggleManualSolved(id);
@@ -748,18 +809,21 @@
         }
         window.FolioUI.renderProblemList();
         if (res.solved) celebrateSolve(id);
-        else window.FolioUI.sound.tap();
+        else window.FolioUI.sound.uncheck();
       } else if (action === "toggle-bookmark") {
         const saved = window.FolioState.toggleBookmark(id);
+        window.FolioUI.sound.bookmark(saved);
         window.FolioUI.renderProblemList();
         window.FolioUI.showToast(saved ? `Saved ${id} for revision` : `Removed ${id} from saved`);
       } else if (action === "toggle-note") {
         if (state.openNotes.has(id)) {
           state.openNotes.delete(id);
           item.classList.remove("is-note-open");
+          window.FolioUI.sound.noteToggle(false);
         } else {
           state.openNotes.add(id);
           item.classList.add("is-note-open");
+          window.FolioUI.sound.noteToggle(true);
           const ta = item.querySelector(".note-textarea");
           if (ta) {
             ta.focus();
@@ -832,12 +896,14 @@
 
       if (e.key === "d" || e.key === "D") {
         e.preventDefault();
+        window.FolioUI.sound.moodWash();
         toggleThemeWithWash();
         return;
       }
 
       if (e.key === "m" || e.key === "M") {
         e.preventDefault();
+        window.FolioUI.sound.tap();
         window.FolioState.toggleMosaic();
         window.FolioUI.renderProblemList();
         return;
@@ -846,6 +912,7 @@
       if (e.key === "t" || e.key === "T") {
         e.preventDefault();
         const veiled = window.FolioState.toggleTagsVeiled();
+        window.FolioUI.sound.tagVeil(veiled);
         window.FolioUI.renderProblemList();
         window.FolioUI.showToast(veiled ? "Tags veiled (hover to peek)" : "Tags visible");
         return;
@@ -867,9 +934,11 @@
       if (state.focusMode) {
         if (e.key === "j" || e.key === "ArrowRight") {
           e.preventDefault();
+          window.FolioUI.sound.tick();
           stepFocusProblem(1);
         } else if (e.key === "k" || e.key === "ArrowLeft") {
           e.preventDefault();
+          window.FolioUI.sound.tick();
           stepFocusProblem(-1);
         }
         return;
@@ -902,15 +971,19 @@
           } else {
             window.FolioUI.renderProblemList();
             if (res.solved) celebrateSolve(current.id);
+            else window.FolioUI.sound.uncheck();
           }
         } else if (e.key === "b" || e.key === "B") {
           e.preventDefault();
-          window.FolioState.toggleBookmark(current.id);
+          const saved = window.FolioState.toggleBookmark(current.id);
+          window.FolioUI.sound.bookmark(saved);
           window.FolioUI.renderProblemList();
         } else if (e.key === "n" || e.key === "N") {
           e.preventDefault();
-          if (state.openNotes.has(current.id)) state.openNotes.delete(current.id);
-          else state.openNotes.add(current.id);
+          const opening = !state.openNotes.has(current.id);
+          if (opening) state.openNotes.add(current.id);
+          else state.openNotes.delete(current.id);
+          window.FolioUI.sound.noteToggle(opening);
           window.FolioUI.renderProblemList();
           if (state.openNotes.has(current.id)) {
             document.querySelector(`.problem-item[data-id="${CSS.escape(current.id)}"] .note-textarea`)?.focus();
@@ -921,7 +994,8 @@
   }
 
   async function init() {
-    document.documentElement.setAttribute("data-theme", state.theme);
+    window.FolioState.applyThemeAttrs(state.theme);
+    window.FolioState.applyTierAttr(state.activeRating);
     window.FolioUI.renderThemeButton();
     window.FolioUI.renderSoundButton();
     window.FolioUI.renderHandleArea();

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Folio — Base Styles & Tactile Paper Grain
+   Folio — Base Styles, Ambient Aura, Cursor Dot-Grid & Paper Grain
    Zero heavy filters, zero canvas, zero lag on low-end hardware.
    ========================================================================== */
 
@@ -24,7 +24,135 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
-  transition: background-color 0.28s var(--ease-smooth), color 0.28s var(--ease-smooth);
+  transition: background-color 0.32s var(--ease-smooth), color 0.32s var(--ease-smooth);
+  overflow-x: hidden;
+}
+
+/* --- Tier-Reactive Ambient Aura & Living Completion Glow --- */
+.ambient-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  transition: filter 0.6s var(--ease-smooth);
+}
+
+.ambient-blob {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: background 0.7s var(--ease-smooth), opacity 0.7s var(--ease-smooth);
+}
+
+.ambient-blob--a {
+  top: -180px;
+  left: -120px;
+  width: 680px;
+  height: 540px;
+  background: radial-gradient(circle at center, var(--aura-a) 0%, transparent 68%);
+  animation: auraDriftA 22s ease-in-out infinite alternate;
+}
+
+.ambient-blob--b {
+  top: 22vh;
+  right: -180px;
+  width: 620px;
+  height: 520px;
+  background: radial-gradient(circle at center, var(--aura-b) 0%, transparent 70%);
+  animation: auraDriftB 26s ease-in-out infinite alternate;
+}
+
+/* Top-edge luminous halo that warms up with tier completion (0% -> 100%) */
+.ambient-progress-glow {
+  position: absolute;
+  top: -110px;
+  left: 50%;
+  width: min(1040px, 118vw);
+  height: 290px;
+  transform: translateX(-50%) scaleX(calc(0.58 + var(--tier-progress, 0) * 0.48));
+  background: radial-gradient(ellipse at 50% 0%, var(--aura-warm) 0%, transparent 70%);
+  opacity: calc(0.22 + var(--tier-progress, 0) * 0.78);
+  transition:
+    opacity 0.7s var(--ease-spring),
+    transform 0.7s var(--ease-spring),
+    background 0.6s var(--ease-smooth);
+}
+
+.ambient-stage.is-milestone-pulse .ambient-progress-glow {
+  animation: auraMilestoneBloom 1.15s var(--ease-spring);
+}
+
+@keyframes auraDriftA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(56px, 34px, 0) scale(1.08);
+  }
+}
+
+@keyframes auraDriftB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-48px, -30px, 0) scale(1.07);
+  }
+}
+
+@keyframes auraMilestoneBloom {
+  0% {
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(1.85) saturate(1.35);
+    opacity: 1;
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+/* --- Subtle Notebook Dot-Grid + Cursor-Tracked "Desk Lamp" Spotlight --- */
+.dot-grid-base,
+.dot-grid-spotlight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.dot-grid-base {
+  background-image:
+    radial-gradient(circle, var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to right, var(--blueprint-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--blueprint-line) 1px, transparent 1px);
+  background-size:
+    var(--grid-size) var(--grid-size),
+    calc(var(--grid-size) * 4) calc(var(--grid-size) * 4),
+    calc(var(--grid-size) * 4) calc(var(--grid-size) * 4);
+  background-position: 0 0;
+}
+
+.dot-grid-spotlight {
+  background-image: radial-gradient(circle, var(--grid-spot-dot) 1.35px, transparent 1.35px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: radial-gradient(
+    230px circle at var(--cursor-x, -400px) var(--cursor-y, -400px),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.32) 45%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(
+    230px circle at var(--cursor-x, -400px) var(--cursor-y, -400px),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.32) 45%,
+    transparent 74%
+  );
+  opacity: var(--cursor-active, 0);
+  transition: opacity 0.35s var(--ease-smooth);
 }
 
 /* Subtle static SVG grain overlay for fine paper/stone texture */
@@ -42,6 +170,7 @@ body {
 /* Page Container */
 .shell {
   position: relative;
+  z-index: 2;
   max-width: 920px;
   margin: 0 auto;
   padding: 36px 24px 72px;
@@ -112,5 +241,9 @@ textarea:focus-visible {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .dot-grid-spotlight {
+    display: none;
   }
 }

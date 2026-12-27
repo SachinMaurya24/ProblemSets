@@ -1,6 +1,6 @@
 /* ==========================================================================
    Folio — Design Tokens
-   Palette: Washi Paper (Light) & Sumi Slate (Dark)
+   5 Tactile "Desk Mood" Palettes + Tier-Reactive Editorial Accents
    Restrained, tactile, editorial — zero neon, zero visual fatigue.
    ========================================================================== */
 
@@ -10,7 +10,7 @@
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
 
-  /* Washi Paper — Light Theme */
+  /* Default Mood: Washi Paper (Light) */
   --bg: #f5f2eb;
   --bg-elevated: #faf8f3;
   --bg-subtle: #ede9df;
@@ -28,17 +28,30 @@
   --accent: #365647;         /* Deep muted pine */
   --accent-soft: #e6efe9;
   --accent-ink: #274034;
+  --on-accent: #faf8f3;
+
+  /* Ambient Aura & Dot-Grid Tokens */
+  --aura-a: rgba(54, 86, 71, 0.12);
+  --aura-b: rgba(156, 106, 46, 0.09);
+  --aura-warm: rgba(54, 86, 71, 0.18);
+  --grid-dot: rgba(28, 27, 24, 0.085);
+  --grid-spot-dot: rgba(54, 86, 71, 0.42);
+  --grid-size: 24px;
+  --blueprint-line: transparent;
 
   --attempted: #9c6a2e;      /* Warm ochre */
   --attempted-soft: #f5ede0;
 
   --bookmark: #8b5e3c;       /* Muted cedar */
   --danger: #9e4747;
+  --hanko: #b34233;
+  --hanko-ring: rgba(179, 66, 51, 0.55);
 
   --shadow-sm: 0 1px 2px rgba(28, 27, 24, 0.04);
   --shadow-pill: 0 1px 3px rgba(28, 27, 24, 0.07), 0 0 0 1px rgba(28, 27, 24, 0.04);
 
   --grain-opacity: 0.032;
+  --tier-progress: 0;
 
   /* Motion */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -51,8 +64,46 @@
   --radius-pill: 999px;
 }
 
+/* --- Desk Mood 2: Matcha (Soft Celadon Light) --- */
+[data-theme="matcha"] {
+  --bg: #eef3ec;
+  --bg-elevated: #f6faf4;
+  --bg-subtle: #e3ece0;
+  --bg-hover: #e6efe3;
+  --bg-spotlight: #dceadd;
+
+  --ink: #18211b;
+  --ink-secondary: #49594e;
+  --ink-muted: #728477;
+  --ink-faint: #a1b0a5;
+
+  --border: #d6e2d3;
+  --border-strong: #becdb9;
+
+  --accent: #2c5c43;
+  --accent-soft: #dcece2;
+  --accent-ink: #1e4230;
+  --on-accent: #f6faf4;
+
+  --aura-a: rgba(44, 92, 67, 0.13);
+  --aura-b: rgba(133, 156, 86, 0.11);
+  --aura-warm: rgba(44, 92, 67, 0.2);
+  --grid-dot: rgba(24, 33, 27, 0.08);
+  --grid-spot-dot: rgba(44, 92, 67, 0.44);
+
+  --attempted: #94662a;
+  --attempted-soft: #f2eadc;
+
+  --bookmark: #7d5939;
+  --danger: #9e4747;
+  --hanko: #b04335;
+  --hanko-ring: rgba(176, 67, 53, 0.55);
+
+  --grain-opacity: 0.028;
+}
+
+/* --- Desk Mood 3: Sumi Slate (Dark) --- */
 [data-theme="dark"] {
-  /* Sumi Slate — Dark Theme */
   --bg: #141412;
   --bg-elevated: #1b1b18;
   --bg-subtle: #22221e;
@@ -70,15 +121,254 @@
   --accent: #7da691;         /* Pale misty sage */
   --accent-soft: #1d2a24;
   --accent-ink: #a2c7b4;
+  --on-accent: #141412;
+
+  --aura-a: rgba(125, 166, 145, 0.12);
+  --aura-b: rgba(207, 160, 98, 0.08);
+  --aura-warm: rgba(125, 166, 145, 0.2);
+  --grid-dot: rgba(235, 231, 221, 0.075);
+  --grid-spot-dot: rgba(125, 166, 145, 0.48);
 
   --attempted: #cfa062;      /* Muted brass */
   --attempted-soft: #2a241b;
 
   --bookmark: #c4936b;
   --danger: #cf7272;
+  --hanko: #d96b5b;
+  --hanko-ring: rgba(217, 107, 91, 0.55);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-pill: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05);
 
   --grain-opacity: 0.045;
+}
+
+/* --- Desk Mood 4: Blueprint (Architectural Drafting Navy) --- */
+[data-theme="blueprint"] {
+  --bg: #0f1724;
+  --bg-elevated: #152033;
+  --bg-subtle: #1b2940;
+  --bg-hover: #1a273d;
+  --bg-spotlight: #1a3047;
+
+  --ink: #e5eef9;
+  --ink-secondary: #9bb1cc;
+  --ink-muted: #6c83a0;
+  --ink-faint: #425773;
+
+  --border: #23344f;
+  --border-strong: #324869;
+
+  --accent: #6eb5e5;
+  --accent-soft: #182f47;
+  --accent-ink: #9fd0f2;
+  --on-accent: #0d1624;
+
+  --aura-a: rgba(110, 181, 229, 0.14);
+  --aura-b: rgba(115, 140, 219, 0.1);
+  --aura-warm: rgba(110, 181, 229, 0.24);
+  --grid-dot: rgba(159, 208, 242, 0.09);
+  --grid-spot-dot: rgba(110, 181, 229, 0.52);
+  --blueprint-line: rgba(110, 181, 229, 0.045);
+
+  --attempted: #d9a75c;
+  --attempted-soft: #2b2720;
+
+  --bookmark: #cfa072;
+  --danger: #e07a7a;
+  --hanko: #e37568;
+  --hanko-ring: rgba(227, 117, 104, 0.55);
+
+  --shadow-sm: 0 1px 3px rgba(4, 9, 18, 0.35);
+  --shadow-pill: 0 2px 6px rgba(4, 9, 18, 0.45), 0 0 0 1px rgba(159, 208, 242, 0.08);
+
+  --grain-opacity: 0.036;
+}
+
+/* --- Desk Mood 5: Espresso (Warm Dark Sepia) --- */
+[data-theme="espresso"] {
+  --bg: #191411;
+  --bg-elevated: #221b17;
+  --bg-subtle: #2b221d;
+  --bg-hover: #29211c;
+  --bg-spotlight: #31251d;
+
+  --ink: #f0e6da;
+  --ink-secondary: #b5a394;
+  --ink-muted: #847264;
+  --ink-faint: #57493f;
+
+  --border: #332822;
+  --border-strong: #473931;
+
+  --accent: #d49a6a;
+  --accent-soft: #31241a;
+  --accent-ink: #eab98f;
+  --on-accent: #191411;
+
+  --aura-a: rgba(212, 154, 106, 0.13);
+  --aura-b: rgba(179, 102, 76, 0.09);
+  --aura-warm: rgba(212, 154, 106, 0.22);
+  --grid-dot: rgba(240, 230, 218, 0.075);
+  --grid-spot-dot: rgba(212, 154, 106, 0.48);
+
+  --attempted: #deb168;
+  --attempted-soft: #33291b;
+
+  --bookmark: #d99b72;
+  --danger: #d97777;
+  --hanko: #e07462;
+  --hanko-ring: rgba(224, 116, 98, 0.55);
+
+  --shadow-sm: 0 1px 2px rgba(8, 5, 3, 0.32);
+  --shadow-pill: 0 1px 5px rgba(8, 5, 3, 0.42), 0 0 0 1px rgba(240, 230, 218, 0.05);
+
+  --grain-opacity: 0.044;
+}
+
+/* ==========================================================================
+   Tier-Reactive Editorial Accents & Ambient Auras
+   Subtle Codeforces-nodding shifts per rating tier, tuned for light & dark.
+   ========================================================================== */
+
+/* Light Surfaces (Washi, Matcha) */
+[data-surface="light"][data-tier="800"] {
+  --accent: #365647;
+  --accent-soft: #e4efe8;
+  --accent-ink: #253f33;
+  --aura-a: rgba(54, 86, 71, 0.12);
+  --aura-b: rgba(156, 106, 46, 0.08);
+  --aura-warm: rgba(54, 86, 71, 0.2);
+  --grid-spot-dot: rgba(54, 86, 71, 0.44);
+}
+
+[data-surface="light"][data-tier="900"] {
+  --accent: #2c625b;
+  --accent-soft: #e0f0ed;
+  --accent-ink: #1e4842;
+  --aura-a: rgba(44, 98, 91, 0.13);
+  --aura-b: rgba(102, 140, 128, 0.09);
+  --aura-warm: rgba(44, 98, 91, 0.21);
+  --grid-spot-dot: rgba(44, 98, 91, 0.45);
+}
+
+[data-surface="light"][data-tier="1000"] {
+  --accent: #2b5b78;
+  --accent-soft: #e1edf5;
+  --accent-ink: #1e4258;
+  --aura-a: rgba(43, 91, 120, 0.13);
+  --aura-b: rgba(86, 134, 160, 0.09);
+  --aura-warm: rgba(43, 91, 120, 0.21);
+  --grid-spot-dot: rgba(43, 91, 120, 0.46);
+}
+
+[data-surface="light"][data-tier="1200"] {
+  --accent: #2d6644;
+  --accent-soft: #e1f1e6;
+  --accent-ink: #1e4a30;
+  --aura-a: rgba(45, 102, 68, 0.13);
+  --aura-b: rgba(114, 150, 92, 0.09);
+  --aura-warm: rgba(45, 102, 68, 0.22);
+  --grid-spot-dot: rgba(45, 102, 68, 0.46);
+}
+
+[data-surface="light"][data-tier="1400"] {
+  --accent: #295382;
+  --accent-soft: #e2ecf7;
+  --accent-ink: #1c3c61;
+  --aura-a: rgba(41, 83, 130, 0.13);
+  --aura-b: rgba(94, 128, 173, 0.09);
+  --aura-warm: rgba(41, 83, 130, 0.22);
+  --grid-spot-dot: rgba(41, 83, 130, 0.46);
+}
+
+[data-surface="light"][data-tier="1600"] {
+  --accent: #684475;
+  --accent-soft: #efe6f2;
+  --accent-ink: #4b2f56;
+  --aura-a: rgba(104, 68, 117, 0.13);
+  --aura-b: rgba(161, 112, 145, 0.09);
+  --aura-warm: rgba(104, 68, 117, 0.22);
+  --grid-spot-dot: rgba(104, 68, 117, 0.46);
+}
+
+[data-surface="light"][data-tier="1900"] {
+  --accent: #8f5c24;
+  --accent-soft: #f5eadc;
+  --accent-ink: #6b4318;
+  --aura-a: rgba(143, 92, 36, 0.14);
+  --aura-b: rgba(186, 134, 66, 0.09);
+  --aura-warm: rgba(143, 92, 36, 0.22);
+  --grid-spot-dot: rgba(143, 92, 36, 0.46);
+}
+
+/* Dark Surfaces (Sumi, Blueprint, Espresso) */
+[data-surface="dark"][data-tier="800"] {
+  --accent: #7da691;
+  --accent-soft: rgba(125, 166, 145, 0.14);
+  --accent-ink: #a6cbb8;
+  --aura-a: rgba(125, 166, 145, 0.13);
+  --aura-b: rgba(207, 160, 98, 0.08);
+  --aura-warm: rgba(125, 166, 145, 0.22);
+  --grid-spot-dot: rgba(125, 166, 145, 0.5);
+}
+
+[data-surface="dark"][data-tier="900"] {
+  --accent: #6cb5ab;
+  --accent-soft: rgba(108, 181, 171, 0.15);
+  --accent-ink: #99d4cc;
+  --aura-a: rgba(108, 181, 171, 0.14);
+  --aura-b: rgba(114, 158, 176, 0.09);
+  --aura-warm: rgba(108, 181, 171, 0.24);
+  --grid-spot-dot: rgba(108, 181, 171, 0.52);
+}
+
+[data-surface="dark"][data-tier="1000"] {
+  --accent: #72b4d9;
+  --accent-soft: rgba(114, 180, 217, 0.15);
+  --accent-ink: #a3d2ed;
+  --aura-a: rgba(114, 180, 217, 0.15);
+  --aura-b: rgba(122, 145, 209, 0.1);
+  --aura-warm: rgba(114, 180, 217, 0.25);
+  --grid-spot-dot: rgba(114, 180, 217, 0.54);
+}
+
+[data-surface="dark"][data-tier="1200"] {
+  --accent: #6ec292;
+  --accent-soft: rgba(110, 194, 146, 0.15);
+  --accent-ink: #9edbb7;
+  --aura-a: rgba(110, 194, 146, 0.14);
+  --aura-b: rgba(154, 186, 114, 0.09);
+  --aura-warm: rgba(110, 194, 146, 0.24);
+  --grid-spot-dot: rgba(110, 194, 146, 0.52);
+}
+
+[data-surface="dark"][data-tier="1400"] {
+  --accent: #7aaae0;
+  --accent-soft: rgba(122, 170, 224, 0.15);
+  --accent-ink: #a9cbf0;
+  --aura-a: rgba(122, 170, 224, 0.15);
+  --aura-b: rgba(140, 130, 214, 0.1);
+  --aura-warm: rgba(122, 170, 224, 0.25);
+  --grid-spot-dot: rgba(122, 170, 224, 0.54);
+}
+
+[data-surface="dark"][data-tier="1600"] {
+  --accent: #bb92cf;
+  --accent-soft: rgba(187, 146, 207, 0.16);
+  --accent-ink: #d5b8e3;
+  --aura-a: rgba(187, 146, 207, 0.15);
+  --aura-b: rgba(209, 138, 162, 0.09);
+  --aura-warm: rgba(187, 146, 207, 0.25);
+  --grid-spot-dot: rgba(187, 146, 207, 0.54);
+}
+
+[data-surface="dark"][data-tier="1900"] {
+  --accent: #dba45c;
+  --accent-soft: rgba(219, 164, 92, 0.16);
+  --accent-ink: #edd4a6;
+  --aura-a: rgba(219, 164, 92, 0.15);
+  --aura-b: rgba(209, 126, 86, 0.1);
+  --aura-warm: rgba(219, 164, 92, 0.25);
+  --grid-spot-dot: rgba(219, 164, 92, 0.54);
 }

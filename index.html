@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-surface="light" data-tier="800">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,6 +11,13 @@
   <link rel="stylesheet" href="styles/components.css" />
 </head>
 <body>
+  <div class="ambient-stage" id="ambient-stage" aria-hidden="true">
+    <div class="ambient-blob ambient-blob--a"></div>
+    <div class="ambient-blob ambient-blob--b"></div>
+    <div class="ambient-progress-glow"></div>
+  </div>
+  <div class="dot-grid-base" aria-hidden="true"></div>
+  <div class="dot-grid-spotlight" aria-hidden="true"></div>
   <div class="paper-grain" aria-hidden="true"></div>
 
   <main class="shell">
@@ -32,7 +39,7 @@
         </button>
         <div id="handle-area"></div>
         <button type="button" class="icon-btn" id="sound-toggle" aria-label="Toggle tactile sounds"></button>
-        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
+        <div class="mood-picker" id="mood-picker" role="group" aria-label="Desk mood themes"></div>
       </div>
     </header>
 
@@ -147,7 +154,7 @@
         <span class="kbd-item"><kbd class="kbd">M</kbd> mosaic</span>
         <span class="kbd-item"><kbd class="kbd">T</kbd> tags</span>
         <span class="kbd-item"><kbd class="kbd">N</kbd> note</span>
-        <span class="kbd-item"><kbd class="kbd">D</kbd> theme</span>
+        <span class="kbd-item"><kbd class="kbd">D</kbd> mood</span>
       </div>
       <div class="footer-meta">
         <span>Made by <strong>Sachin Maurya</strong>, MAIT'30</span>

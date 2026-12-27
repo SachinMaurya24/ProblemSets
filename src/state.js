@@ -140,15 +140,39 @@
     persist();
   }
 
+  const MOODS = [
+    { id: "light", label: "Washi", surface: "light", bg: "#f5f2eb", accent: "#365647" },
+    { id: "matcha", label: "Matcha", surface: "light", bg: "#e6efe3", accent: "#2c5c43" },
+    { id: "dark", label: "Sumi", surface: "dark", bg: "#1c1c19", accent: "#7da691" },
+    { id: "blueprint", label: "Blueprint", surface: "dark", bg: "#152033", accent: "#6eb5e5" },
+    { id: "espresso", label: "Espresso", surface: "dark", bg: "#261d18", accent: "#d49a6a" }
+  ];
+
+  function getMoodMeta(themeId) {
+    return MOODS.find((m) => m.id === themeId) || MOODS[0];
+  }
+
+  function applyThemeAttrs(themeId) {
+    const mood = getMoodMeta(themeId);
+    document.documentElement.setAttribute("data-theme", mood.id);
+    document.documentElement.setAttribute("data-surface", mood.surface);
+  }
+
+  function applyTierAttr(rating) {
+    document.documentElement.setAttribute("data-tier", String(Number(rating) || 800));
+  }
+
   function setTheme(theme) {
-    state.theme = theme;
-    document.documentElement.setAttribute("data-theme", theme);
+    const mood = getMoodMeta(theme);
+    state.theme = mood.id;
+    applyThemeAttrs(mood.id);
     persist();
   }
 
   function setActiveRating(rating) {
     state.activeRating = Number(rating);
     state.focusedIndex = -1;
+    applyTierAttr(state.activeRating);
     persist();
   }
 
@@ -171,6 +195,10 @@
   }
 
   window.FolioState = {
+    MOODS,
+    getMoodMeta,
+    applyThemeAttrs,
+    applyTierAttr,
     state,
     persist,
     getProblemStatus,
