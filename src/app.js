@@ -123,12 +123,17 @@
     }
   }
 
+  function syncFlowState() {
+    document.documentElement.setAttribute("data-flow", state.timerRunning ? "running" : "idle");
+  }
+
   function stopTimer() {
     if (timerInterval) {
       clearInterval(timerInterval);
       timerInterval = null;
     }
     state.timerRunning = false;
+    syncFlowState();
   }
 
   function resetTimer() {
@@ -147,6 +152,7 @@
         state.timerRating = state.activeRating;
       }
       state.timerRunning = true;
+      syncFlowState();
       timerInterval = setInterval(() => {
         state.timerSeconds += 1;
         window.FolioUI.updateTimerDisplay();
@@ -631,9 +637,50 @@
       },
       { passive: true }
     );
+    let wavedCells = [];
+    function clearMosaicWave() {
+      for (const el of wavedCells) {
+        el.style.removeProperty("--wave");
+        el.classList.remove("is-wave");
+      }
+      wavedCells = [];
+    }
+
+    function applyMosaicWave(hoveredCell) {
+      clearMosaicWave();
+      if (!hoveredCell || prefersReducedMotion()) return;
+      const grid = hoveredCell.closest(".mosaic-grid");
+      if (!grid) return;
+      const idx = Number(hoveredCell.dataset.mosaicIdx);
+      if (Number.isNaN(idx)) return;
+      const cols = window.innerWidth <= 720 ? 10 : 20;
+      const r0 = Math.floor(idx / cols);
+      const c0 = idx % cols;
+      const allCells = grid.children;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const r = r0 + dr;
+          const c = c0 + dc;
+          if (r < 0 || c < 0 || c >= cols) continue;
+          const targetIdx = r * cols + c;
+          const target = allCells[targetIdx];
+          if (!target) continue;
+          const dist = Math.hypot(dr, dc);
+          if (dist <= 2.25) {
+            const strength = Math.max(0, 1 - dist / 2.4);
+            target.style.setProperty("--wave", strength.toFixed(3));
+            target.classList.add("is-wave");
+            wavedCells.push(target);
+          }
+        }
+      }
+    }
+
     mosaicBar?.addEventListener("mouseover", (e) => {
       const cell = e.target.closest(".mosaic-cell");
       if (cell) {
+        applyMosaicWave(cell);
         window.FolioUI.showMosaicTooltip(cell);
         const now = performance.now();
         if (now - lastHoverTickAt > 55) {
@@ -644,9 +691,13 @@
     });
     mosaicBar?.addEventListener("focusin", (e) => {
       const cell = e.target.closest(".mosaic-cell");
-      if (cell) window.FolioUI.showMosaicTooltip(cell);
+      if (cell) {
+        applyMosaicWave(cell);
+        window.FolioUI.showMosaicTooltip(cell);
+      }
     });
     mosaicBar?.addEventListener("mouseleave", () => {
+      clearMosaicWave();
       window.FolioUI.hideMosaicTooltip();
     });
     mosaicBar?.addEventListener("focusout", () => {

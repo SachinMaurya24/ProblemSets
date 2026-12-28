@@ -47,14 +47,23 @@
     userInfo: saved.userInfo || null,
     cfSolved: new Set(saved.cfSolved || []),
     cfAttempted: new Set(saved.cfAttempted || []),
+    cfSolveHistory: saved.cfSolveHistory || {},
     lastSyncedAt: saved.lastSyncedAt || null,
     isSyncing: false,
 
     // Local Personalization
     manualSolved: new Set(saved.manualSolved || []),
+    manualSolveHistory: saved.manualSolveHistory || {},
     bookmarks: new Set(saved.bookmarks || []),
     notes: saved.notes || {}
   };
+
+  function toLocalDateKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
 
   function persist() {
     const payload = {
@@ -66,8 +75,10 @@
       userInfo: state.userInfo,
       cfSolved: Array.from(state.cfSolved),
       cfAttempted: Array.from(state.cfAttempted),
+      cfSolveHistory: state.cfSolveHistory,
       lastSyncedAt: state.lastSyncedAt,
       manualSolved: Array.from(state.manualSolved),
+      manualSolveHistory: state.manualSolveHistory,
       bookmarks: Array.from(state.bookmarks),
       notes: state.notes
     };
@@ -94,14 +105,41 @@
     if (state.cfSolved.has(id)) {
       return { changed: false, reason: "cf-synced" };
     }
+    const todayKey = toLocalDateKey();
     if (state.manualSolved.has(id)) {
       state.manualSolved.delete(id);
+      if (state.manualSolveHistory[todayKey] > 0) {
+        state.manualSolveHistory[todayKey] -= 1;
+        if (state.manualSolveHistory[todayKey] === 0) {
+          delete state.manualSolveHistory[todayKey];
+        }
+      }
       persist();
       return { changed: true, solved: false };
     }
     state.manualSolved.add(id);
+    state.manualSolveHistory[todayKey] = (state.manualSolveHistory[todayKey] || 0) + 1;
     persist();
     return { changed: true, solved: true };
+  }
+
+  function getLast7DaysPulse() {
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const today = new Date();
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const key = toLocalDateKey(d);
+      const cfCount = Number(state.cfSolveHistory?.[key] || 0);
+      const manualCount = Number(state.manualSolveHistory?.[key] || 0);
+      days.push({
+        key,
+        label: i === 0 ? "Today" : dayNames[d.getDay()],
+        count: cfCount + manualCount,
+        isToday: i === 0
+      });
+    }
+    return days;
   }
 
   function toggleBookmark(id) {
@@ -128,6 +166,7 @@
     state.userInfo = result.userInfo;
     state.cfSolved = new Set(result.solvedIds);
     state.cfAttempted = new Set(result.attemptedIds);
+    state.cfSolveHistory = result.solvedByDay || {};
     state.lastSyncedAt = result.syncedAt;
     persist();
   }
@@ -136,6 +175,7 @@
     state.userInfo = null;
     state.cfSolved = new Set();
     state.cfAttempted = new Set();
+    state.cfSolveHistory = {};
     state.lastSyncedAt = null;
     persist();
   }
@@ -204,6 +244,7 @@
     getProblemStatus,
     isSolved,
     toggleManualSolved,
+    getLast7DaysPulse,
     toggleBookmark,
     setNote,
     applySyncResult,

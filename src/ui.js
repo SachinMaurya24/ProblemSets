@@ -26,6 +26,7 @@
 
   let toastTimer = null;
   let justStampedId = null;
+  let lastSolvedShown = null;
   let audioCtx = null;
   let noiseBuffer = null;
 
@@ -566,6 +567,54 @@
     });
   }
 
+  function renderOdometerValue(container, nextNum, suffixText) {
+    const prevStr = lastSolvedShown !== null ? String(lastSolvedShown) : String(nextNum);
+    const nextStr = String(nextNum);
+    const paddedPrev = prevStr.padStart(nextStr.length, "0");
+    const changed = lastSolvedShown !== null && lastSolvedShown !== nextNum;
+
+    const digitsHtml = nextStr
+      .split("")
+      .map((ch, idx) => {
+        const prevCh = paddedPrev[idx] ?? ch;
+        const startDigit = changed ? Number(prevCh) : Number(ch);
+        return `<span class="odo-digit" data-target-digit="${ch}"><span class="odo-strip" style="--digit:${startDigit}"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span>`;
+      })
+      .join("");
+
+    container.innerHTML = `<span class="odo-number" aria-label="${nextStr}">${digitsHtml}</span><span class="odo-suffix">${escapeHtml(suffixText)}</span>`;
+
+    if (changed) {
+      requestAnimationFrame(() => {
+        container.querySelectorAll(".odo-digit").forEach((el) => {
+          const strip = el.querySelector(".odo-strip");
+          if (strip) strip.style.setProperty("--digit", el.dataset.targetDigit);
+        });
+      });
+    }
+    lastSolvedShown = nextNum;
+  }
+
+  function renderInkPulse() {
+    const el = document.getElementById("ink-pulse");
+    if (!el || !window.FolioState.getLast7DaysPulse) return;
+    const days = window.FolioState.getLast7DaysPulse();
+    const maxCount = Math.max(3, ...days.map((d) => d.count));
+    const totalWeek = days.reduce((sum, d) => sum + d.count, 0);
+
+    const barsHtml = days
+      .map((d) => {
+        const h = d.count === 0 ? 3 : Math.max(6, Math.round((d.count / maxCount) * 20));
+        const activeCls = d.count > 0 ? " is-active" : "";
+        const todayCls = d.isToday ? " is-today" : "";
+        const tip = `${d.label}: ${d.count} solved`;
+        return `<span class="ink-pulse-bar${activeCls}${todayCls}" style="--bar-h:${h}px" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></span>`;
+      })
+      .join("");
+
+    el.innerHTML = `<div class="ink-pulse-bars" title="7-day rhythm · ${totalWeek} solved">${barsHtml}</div>`;
+  }
+
   function renderProgress(tier) {
     const stats = getTierStats(tier);
     const ratio = stats.total > 0 ? stats.solved / stats.total : 0;
@@ -585,7 +634,12 @@
       ribbonFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     }
     if (fractionEl) {
-      fractionEl.textContent = stats.total > 0 ? `${stats.solved} / ${stats.total} solved` : `Rating ${tier?.label || ""}`;
+      if (stats.total > 0) {
+        renderOdometerValue(fractionEl, stats.solved, ` / ${stats.total} solved`);
+      } else {
+        lastSolvedShown = null;
+        fractionEl.textContent = `Rating ${tier?.label || ""}`;
+      }
     }
     if (subEl) {
       if (stats.total === 0) {
@@ -596,6 +650,7 @@
         subEl.textContent = tier.subtitle || `${Math.round(ratio * 100)}% complete`;
       }
     }
+    renderInkPulse();
   }
 
   function renderTopicsBar(tier) {
@@ -710,6 +765,7 @@
         return `<button
           type="button"
           class="mosaic-cell${solved ? " is-solved" : ""}${attempted ? " is-attempted" : ""}${saved ? " is-bookmarked" : ""}${focused ? " is-focused" : ""}"
+          data-mosaic-idx="${idx}"
           data-mosaic-id="${escapeHtml(p.id)}"
           data-mosaic-num="${num}"
           data-mosaic-title="${escapeHtml(p.name || `Problem ${p.id}`)}"
@@ -1106,7 +1162,10 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span class="problem-title-text">${escapeHtml(displayTitle)}</span>
+            <span class="problem-title-wrap">
+              <span class="problem-title-text">${escapeHtml(displayTitle)}</span>
+              ${solved ? `<svg class="ink-strike" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 7.2 Q 52 4.4, 102 6.8 T 198 5.2"/></svg>` : ""}
+            </span>
             ${ICONS.arrow}
           </a>
 

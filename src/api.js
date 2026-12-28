@@ -58,12 +58,31 @@
 
     const solved = new Set();
     const attempted = new Set();
+    const solvedByDaySets = Object.create(null);
+
+    function toLocalDateKey(ms) {
+      const d = new Date(ms);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    const cutoffMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
 
     for (const sub of submissions) {
       if (!sub.problem || !sub.problem.contestId || !sub.problem.index) continue;
       const pid = `${sub.problem.contestId}${String(sub.problem.index).toUpperCase()}`;
       if (sub.verdict === "OK") {
         solved.add(pid);
+        if (sub.creationTimeSeconds) {
+          const tsMs = sub.creationTimeSeconds * 1000;
+          if (tsMs >= cutoffMs) {
+            const key = toLocalDateKey(tsMs);
+            if (!solvedByDaySets[key]) solvedByDaySets[key] = new Set();
+            solvedByDaySets[key].add(pid);
+          }
+        }
       } else if (sub.verdict) {
         attempted.add(pid);
       }
@@ -72,6 +91,11 @@
     // Remove solved from attempted so states stay mutually exclusive
     for (const pid of solved) {
       attempted.delete(pid);
+    }
+
+    const solvedByDay = {};
+    for (const [key, set] of Object.entries(solvedByDaySets)) {
+      solvedByDay[key] = set.size;
     }
 
     return {
@@ -83,6 +107,7 @@
       },
       solvedIds: Array.from(solved),
       attemptedIds: Array.from(attempted),
+      solvedByDay,
       syncedAt: Date.now()
     };
   }

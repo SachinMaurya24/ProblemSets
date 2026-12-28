@@ -2408,3 +2408,235 @@ html.is-theme-transition::view-transition-new(root) {
     font-size: 22px;
   }
 }
+
+/* ==========================================================================
+   Living Craft Upgrades:
+   1. Mechanical Odometer Counter & Hand-Inked Brush Strikethrough
+   2. 2D Magnetic Mosaic Proximity Wave & Cotton-Cardstock Edge Sheen
+   3. 7-Day Ink Pulse & Live Flow-State Chrome Dimmer
+   ========================================================================== */
+
+/* --- 1A. Mechanical Odometer Digits --- */
+.odo-number {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.odo-digit {
+  display: inline-block;
+  height: 1.25em;
+  line-height: 1.25;
+  overflow: hidden;
+  vertical-align: -0.18em;
+}
+
+.odo-strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--digit, 0) * -10%));
+  transition: transform 0.54s var(--ease-spring);
+  will-change: transform;
+}
+
+.odo-strip > span {
+  display: block;
+  height: 1.25em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* --- 1B. Hand-Inked Brush Strikethrough --- */
+.problem-title-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ink-strike {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 52%;
+  width: calc(100% + 4px);
+  height: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ink-strike path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.48;
+  stroke-dasharray: 215;
+  stroke-dashoffset: 0;
+}
+
+.problem-item.just-solved-row .ink-strike path {
+  stroke-dashoffset: 215;
+  animation: inkBrushStrike 0.56s var(--ease-spring) 0.08s forwards;
+}
+
+@keyframes inkBrushStrike {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --- 2A. 2D Magnetic Mosaic Proximity Wave --- */
+.mosaic-cell.is-wave:not(:hover) {
+  transform: translateY(calc(var(--wave, 0) * -3.2px)) scale(calc(1 + var(--wave, 0) * 0.14));
+  z-index: 3;
+  border-color: color-mix(in srgb, var(--accent) calc(var(--wave, 0) * 58%), var(--border));
+}
+
+/* --- 2B. Cotton-Cardstock Rim Specular on Study Card --- */
+.study-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 0%),
+    color-mix(in srgb, var(--accent) 45%, transparent),
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.28s var(--ease-smooth);
+  z-index: 2;
+}
+
+.study-card:hover::after {
+  opacity: 1;
+}
+
+/* --- 3A. 7-Day Ink Pulse Rhythm --- */
+.ink-pulse {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 12px;
+  margin-left: 2px;
+  border-left: 1px solid var(--border);
+  height: 26px;
+}
+
+.ink-pulse-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3.5px;
+  height: 22px;
+  padding: 1px 2px;
+}
+
+.ink-pulse-bar {
+  width: 3px;
+  height: var(--bar-h, 3px);
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  opacity: 0.65;
+  transition: height 0.45s var(--ease-spring), background-color 0.25s var(--ease-smooth), opacity 0.2s;
+}
+
+.ink-pulse-bar.is-active {
+  background: var(--accent);
+  opacity: 0.82;
+}
+
+.ink-pulse-bar.is-today {
+  opacity: 0.9;
+}
+
+.ink-pulse-bar.is-today.is-active {
+  opacity: 1;
+  box-shadow: 0 0 8px 1px var(--aura-warm);
+  animation: inkPulseBreathe 3s ease-in-out infinite;
+}
+
+.ink-pulse-bars:hover .ink-pulse-bar {
+  opacity: 0.45;
+}
+
+.ink-pulse-bars:hover .ink-pulse-bar:hover {
+  opacity: 1;
+  transform: scaleY(1.12);
+  transform-origin: bottom;
+}
+
+@keyframes inkPulseBreathe {
+  0%, 100% {
+    box-shadow: 0 0 6px 0px var(--aura-warm);
+  }
+  50% {
+    box-shadow: 0 0 11px 2px var(--aura-warm);
+  }
+}
+
+/* --- 3B. Live Flow-State Chrome Dimmer --- */
+.topbar,
+.rating-section,
+.footer {
+  transition: opacity 0.55s var(--ease-smooth);
+}
+
+html[data-flow="running"] .topbar,
+html[data-flow="running"] .rating-section,
+html[data-flow="running"] .footer {
+  opacity: 0.42;
+}
+
+html[data-flow="running"] .topbar:hover,
+html[data-flow="running"] .topbar:focus-within,
+html[data-flow="running"] .rating-section:hover,
+html[data-flow="running"] .rating-section:focus-within,
+html[data-flow="running"] .footer:hover {
+  opacity: 1;
+}
+
+html[data-flow="running"] .study-timer-row {
+  border-color: var(--accent);
+  animation: flowHalo 3.6s ease-in-out infinite;
+}
+
+html[data-flow="running"] .floating-timer.is-running {
+  border-color: var(--accent);
+  animation: flowHalo 3.6s ease-in-out infinite;
+}
+
+@keyframes flowHalo {
+  0%, 100% {
+    box-shadow: 0 0 0 0px var(--accent-soft), 0 8px 24px -10px rgba(0, 0, 0, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--accent-soft), 0 10px 28px -8px var(--aura-warm);
+  }
+}
+
+@media (max-width: 520px) {
+  .ink-pulse {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .odo-strip,
+  .ink-strike path,
+  .ink-pulse-bar,
+  .mosaic-cell.is-wave {
+    transition: none !important;
+    animation: none !important;
+  }
+  html[data-flow="running"] .study-timer-row,
+  html[data-flow="running"] .floating-timer.is-running {
+    animation: none !important;
+  }
+}

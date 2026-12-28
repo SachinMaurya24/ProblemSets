@@ -262,6 +262,16 @@
   --grid-spot-dot: rgba(43, 91, 120, 0.46);
 }
 
+[data-surface="light"][data-tier="1100"] {
+  --accent: #2a616d;
+  --accent-soft: #e0f0f3;
+  --accent-ink: #1d4750;
+  --aura-a: rgba(42, 97, 109, 0.13);
+  --aura-b: rgba(94, 148, 134, 0.09);
+  --aura-warm: rgba(42, 97, 109, 0.21);
+  --grid-spot-dot: rgba(42, 97, 109, 0.46);
+}
+
 [data-surface="light"][data-tier="1200"] {
   --accent: #2d6644;
   --accent-soft: #e1f1e6;
@@ -331,6 +341,16 @@
   --aura-b: rgba(122, 145, 209, 0.1);
   --aura-warm: rgba(114, 180, 217, 0.25);
   --grid-spot-dot: rgba(114, 180, 217, 0.54);
+}
+
+[data-surface="dark"][data-tier="1100"] {
+  --accent: #6cbdc9;
+  --accent-soft: rgba(108, 189, 201, 0.15);
+  --accent-ink: #9ed9e2;
+  --aura-a: rgba(108, 189, 201, 0.15);
+  --aura-b: rgba(120, 178, 148, 0.1);
+  --aura-warm: rgba(108, 189, 201, 0.25);
+  --grid-spot-dot: rgba(108, 189, 201, 0.53);
 }
 
 [data-surface="dark"][data-tier="1200"] {
